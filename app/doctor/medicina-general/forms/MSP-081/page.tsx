@@ -79,7 +79,7 @@ export default function MedicalEvaluationForm() {
   const { user } = useAuth?.() ?? { user: null };
   const resolvedOnceRef = useRef(false);
   const [cedulaInit] = useState<string>(
-    () => searchParams?.get("cedula") || (params as any)?.cedula || ""
+    () => searchParams?.get("cedula") || (params as any)?.cedula || "",
   );
   const [isSavingData, setIsSavingData] = useState(false);
 
@@ -97,35 +97,35 @@ export default function MedicalEvaluationForm() {
 
   const [formData, setFormData] = useState<MedicalEvaluationFormData>(() => {
     const defaultData = {
-    institutionName: "",
-    ciuuCode: "",
-    healthEstablishment: "",
-    unicodigo: "",
-    firstSurname: "",
-    secondSurname: "",
-    firstName: "",
-    secondName: "",
-    gender: "",
-    idNumber: "",
-    examDate: "",
-    numero: "",
+      institutionName: "EP - EMA",
+      ciuuCode: "4.0",
+      healthEstablishment: "EP - EMA",
+      unicodigo: "34018",
+      firstSurname: "",
+      secondSurname: "",
+      firstName: "",
+      secondName: "",
+      gender: "",
+      idNumber: "",
+      examDate: "",
+      numero: "",
 
-    emissionDate: "",
-    evaluationType: "",
+      emissionDate: "",
+      evaluationType: "",
 
-    aptitude: "",
-    generalDiseases: "",
+      aptitude: "",
+      generalDiseases: "",
 
-    retirementHealth: "",
-    retirementObservations: "",
+      retirementHealth: "",
+      retirementObservations: "",
 
-    recommendations: "",
+      recommendations: "",
 
-    professionalName: "",
-    professionalCode: "",
-  };
+      professionalName: "Martha Lorena Núñez Balladares",
+      professionalCode: "MSP L42 F118 N 352",
+    };
 
-  if (typeof window !== "undefined") {
+    if (typeof window !== "undefined") {
       try {
         const action = sessionStorage.getItem("action");
         const storedData = sessionStorage.getItem("formData");
@@ -156,7 +156,7 @@ export default function MedicalEvaluationForm() {
   };
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -167,7 +167,7 @@ export default function MedicalEvaluationForm() {
 
   const handleSelectChange = (
     name: keyof MedicalEvaluationFormData,
-    value: string
+    value: string,
   ) => {
     setFormData((prev) => ({
       ...prev,
@@ -209,13 +209,13 @@ export default function MedicalEvaluationForm() {
     setIsSavingData(false);
 
     if (response) {
-    toast.success("Formulario de urgencias guardado");
-    clearFormSessionStorage();
-    handleCancel();
+      toast.success("Formulario de urgencias guardado");
+      clearFormSessionStorage();
+      handleCancel();
     } else
       toast.error(
         errorRegisterCompleteForm ||
-          "Error al registrar el formulario de urgencias"
+          "Error al registrar el formulario de urgencias",
       );
   };
 
@@ -236,82 +236,162 @@ export default function MedicalEvaluationForm() {
 
     (async () => {
       try {
+        const action = sessionStorage.getItem("action");
+        const patientDataStr = sessionStorage.getItem("patientData");
+        const storedIdForm = sessionStorage.getItem("idForm"); // 👈 AGREGAR
 
-          let doctorId: string | undefined =
-            (user as any)?.id ??
-            (() => {
-              try {
-                const raw = localStorage.getItem("userData");
-                if (!raw) return undefined;
-                const u = JSON.parse(raw);
-                return u?.id;
-              } catch {
-                return undefined;
-              }
-            })();
+        let doctorId: string | undefined =
+          (user as any)?.id ??
+          (() => {
+            try {
+              const raw = localStorage.getItem("userData");
+              if (!raw) return undefined;
+              const u = JSON.parse(raw);
+              return u?.id;
+            } catch {
+              return undefined;
+            }
+          })();
 
-          let patientId: string | undefined;
-          if (cedulaInit || (formData && formData.idNumber)) {
-            const paciente = await loadPatientByCedulaWithFormStats(
-              cedulaInit || formData.idNumber,
-              "MSP-081",
-              doctorId ?? ""
-            );
-            patientId =
-              paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
+        // SI ES "EDIT", NO LLAMAR A LA API
+        if (storedIdForm || action === "edit") {
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedPatientId = sessionStorage.getItem("patientId");
 
-            if (paciente) {
-              const nombres = paciente?.nombres?.trim() || "";
-              const partesNombre = nombres.split(" ");
+          if (storedFormData) {
+            const parsedFormData = JSON.parse(storedFormData);
+            setFormData(parsedFormData); // ⚠️ Usa setData() en MSP-014
 
-              let firstName = "";
-              let secondName = "";
+            setIds({ patientId: storedPatientId, doctorId });
+          }
 
-              if (partesNombre.length >= 2) {
-                firstName = partesNombre[0];
-                secondName = partesNombre.slice(1).join(" ");
-              } else if (partesNombre.length === 1) {
-                firstName = partesNombre[0];
-                secondName = "";
-              }
+          setResolviendoIds(false);
+          return;
+        }
 
-              const apellidos = paciente?.apellidos?.trim() || "";
-              const partesApellido = apellidos.split(" ");
+        // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+        if (action === "create" && patientDataStr) {
+          try {
+            const patientData = JSON.parse(patientDataStr);
 
-              let firstSurname = "";
-              let secondSurname = "";
+            setIds({ patientId: patientData.id, doctorId });
 
-              if (partesApellido.length >= 2) {
-                firstSurname = partesApellido[0];
-                secondSurname = partesApellido.slice(1).join(" ");
-              } else if (partesApellido.length === 1) {
-                firstSurname = partesApellido[0];
-                secondSurname = "";
-              }
+            const nombres = patientData.nombres?.trim() || "";
+            const partesNombre = nombres.split(" ");
 
-              setFormData((prev: any) => ({
-                ...prev,
-                firstName: firstName,
-                secondName: secondName,
-                firstSurname: firstSurname,
-                secondSurname: secondSurname,
-                idNumber: paciente?.cedula,
-                examDate: new Date().toISOString().split("T")[0],
-                emissionDate: new Date().toISOString().split("T")[0],
-                gender: normalizeGender(paciente?.genero),
-                cedula: prev.cedula || (paciente?.cedula ?? ""),
-                direccion: prev.direccion || (paciente?.direccion ?? ""),
-                patientPhone: prev.telefono || (paciente?.telefono ?? ""),
-                numero:
-                  prev.numero ||
-                  (paciente.siguienteNumeroFormulario?.toString() ?? ""),
-                date:
-                  prev.fechaAtencion || new Date().toISOString().split("T")[0],
-              }));
+            let firstName = "";
+            let secondName = "";
+
+            if (partesNombre.length >= 2) {
+              firstName = partesNombre[0];
+              secondName = partesNombre.slice(1).join(" ");
+            } else if (partesNombre.length === 1) {
+              firstName = partesNombre[0];
+              secondName = "";
             }
 
-          setIds({ patientId, doctorId });
+            const apellidos = patientData.apellidos?.trim() || "";
+            const partesApellido = apellidos.split(" ");
+
+            let firstSurname = "";
+            let secondSurname = "";
+
+            if (partesApellido.length >= 2) {
+              firstSurname = partesApellido[0];
+              secondSurname = partesApellido.slice(1).join(" ");
+            } else if (partesApellido.length === 1) {
+              firstSurname = partesApellido[0];
+              secondSurname = "";
+            }
+
+            setFormData((prev: any) => ({
+              ...prev,
+              firstName: firstName,
+              secondName: secondName,
+              firstSurname: firstSurname,
+              secondSurname: secondSurname,
+              idNumber: patientData.cedula,
+              examDate: new Date().toISOString().split("T")[0],
+              emissionDate: new Date().toISOString().split("T")[0],
+              gender: normalizeGender(patientData.genero),
+              cedula: prev.cedula || (patientData.cedula ?? ""),
+              direccion: prev.direccion || (patientData.direccion ?? ""),
+              patientPhone: prev.telefono || (patientData.telefono ?? ""),
+              numero: prev.numero || "1",
+              date:
+                prev.fechaAtencion || new Date().toISOString().split("T")[0],
+            }));
+
+            setResolviendoIds(false);
+            return;
+          } catch (error) {
+            console.error("Error al parsear datos de sessionStorage:", error);
+          }
         }
+
+        // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
+        let patientId: string | undefined;
+        if (cedulaInit || (formData && formData.idNumber)) {
+          const paciente = await loadPatientByCedulaWithFormStats(
+            cedulaInit || formData.idNumber,
+            "MSP-081",
+            doctorId ?? "",
+          );
+          patientId =
+            paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
+
+          if (paciente) {
+            const nombres = paciente?.nombres?.trim() || "";
+            const partesNombre = nombres.split(" ");
+
+            let firstName = "";
+            let secondName = "";
+
+            if (partesNombre.length >= 2) {
+              firstName = partesNombre[0];
+              secondName = partesNombre.slice(1).join(" ");
+            } else if (partesNombre.length === 1) {
+              firstName = partesNombre[0];
+              secondName = "";
+            }
+
+            const apellidos = paciente?.apellidos?.trim() || "";
+            const partesApellido = apellidos.split(" ");
+
+            let firstSurname = "";
+            let secondSurname = "";
+
+            if (partesApellido.length >= 2) {
+              firstSurname = partesApellido[0];
+              secondSurname = partesApellido.slice(1).join(" ");
+            } else if (partesApellido.length === 1) {
+              firstSurname = partesApellido[0];
+              secondSurname = "";
+            }
+
+            setFormData((prev: any) => ({
+              ...prev,
+              firstName: firstName,
+              secondName: secondName,
+              firstSurname: firstSurname,
+              secondSurname: secondSurname,
+              idNumber: paciente?.cedula,
+              examDate: new Date().toISOString().split("T")[0],
+              emissionDate: new Date().toISOString().split("T")[0],
+              gender: normalizeGender(paciente?.genero),
+              cedula: prev.cedula || (paciente?.cedula ?? ""),
+              direccion: prev.direccion || (paciente?.direccion ?? ""),
+              patientPhone: prev.telefono || (paciente?.telefono ?? ""),
+              numero:
+                prev.numero ||
+                (paciente.siguienteNumeroFormulario?.toString() ?? ""),
+              date:
+                prev.fechaAtencion || new Date().toISOString().split("T")[0],
+            }));
+          }
+        }
+
+        setIds({ patientId, doctorId });
       } catch (e) {
         console.error("No se pudieron resolver IDs", e);
         setIds({});
@@ -358,7 +438,7 @@ export default function MedicalEvaluationForm() {
       if (!response) {
         toast.error(
           errorRegisterCompleteForm ||
-            "Error al registrar el formulario de urgencias"
+            "Error al registrar el formulario de urgencias",
         );
         return;
       }

@@ -120,7 +120,8 @@ export default function RadiologyForm() {
   const fetchedRef = useRef(false);
   const [isSavingData, setIsSavingData] = useState(false);
 
-  const { loadPatientByCedula, loadPatient, loadPatientByCedulaWithFormStats} = usePatients();
+  const { loadPatientByCedula, loadPatient, loadPatientByCedulaWithFormStats } =
+    usePatients();
   const { user } = useAuth?.() ?? { user: null };
   const [cedula] = useState<string>(() => {
     return searchParams?.get("cedula") || (params as any)?.cedula || "";
@@ -130,10 +131,10 @@ export default function RadiologyForm() {
     age: "",
     patientPhone: "",
     date: "",
-    doctor: "",
-    doctorPhone: "",
-    clinic: "",
-    clinicPhone: "",
+    doctor: "Martha Lorena Núñez Balladares",
+    doctorPhone: "0960028708",
+    clinic: "Departamento Médico EP-EMA",
+    clinicPhone: "032406940",
     numero: "",
 
     craneoSimple3D: false,
@@ -216,7 +217,7 @@ export default function RadiologyForm() {
   const handleChange = (
     e: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
+    >,
   ) => {
     const { name, value, type } = e.target as HTMLInputElement;
 
@@ -273,7 +274,7 @@ export default function RadiologyForm() {
     } else
       toast.error(
         errorRegisterCompleteForm ||
-          "Error al registrar el formulario de urgencias"
+          "Error al registrar el formulario de urgencias",
       );
   };
 
@@ -314,7 +315,7 @@ export default function RadiologyForm() {
       if (!response) {
         toast.error(
           errorRegisterCompleteForm ||
-            "Error al registrar el formulario de urgencias"
+            "Error al registrar el formulario de urgencias",
         );
         return;
       }
@@ -337,7 +338,7 @@ export default function RadiologyForm() {
 
       if (!response.ok) {
         throw new Error(
-          `Error al cargar el archivo: ${response.status} ${response.statusText}`
+          `Error al cargar el archivo: ${response.status} ${response.statusText}`,
         );
       }
 
@@ -345,7 +346,7 @@ export default function RadiologyForm() {
 
       if (!arrayBuffer || arrayBuffer.byteLength === 0) {
         throw new Error(
-          "El archivo Excel está vacío o no se pudo cargar correctamente"
+          "El archivo Excel está vacío o no se pudo cargar correctamente",
         );
       }
 
@@ -356,7 +357,7 @@ export default function RadiologyForm() {
 
       if (!worksheet) {
         throw new Error(
-          "No se encontró la hoja de trabajo en el archivo Excel"
+          "No se encontró la hoja de trabajo en el archivo Excel",
         );
       }
 
@@ -518,7 +519,7 @@ export default function RadiologyForm() {
   };
   const [idForm, setIdFrom] = useState("");
   const [cedulaInit] = useState<string>(
-    () => searchParams?.get("cedula") || (params as any)?.cedula || ""
+    () => searchParams?.get("cedula") || (params as any)?.cedula || "",
   );
   const resolvedOnceRef = useRef(false);
 
@@ -529,17 +530,10 @@ export default function RadiologyForm() {
     (async () => {
       try {
         if (typeof window !== "undefined") {
-          const data = sessionStorage.getItem("formData");
-          const idForm = sessionStorage.getItem("idForm");
-
-          let parsedData: any = null;
-          if (data && idForm) {
-            parsedData = JSON.parse(data);
-            setFormData(parsedData);
-            setIdFrom(idForm);
-            sessionStorage.removeItem("formData");
-            sessionStorage.removeItem("idForm");
-          }
+          const action = sessionStorage.getItem("action");
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedIdForm = sessionStorage.getItem("idForm");
+          const patientDataStr = sessionStorage.getItem("patientData");
 
           let doctorId: string | undefined =
             (user as any)?.id ??
@@ -554,12 +548,62 @@ export default function RadiologyForm() {
               }
             })();
 
+          // SI ES "EDIT", NO LLAMAR A LA API
+          if (storedIdForm || action === "edit") {
+            const storedPatientId = sessionStorage.getItem("patientId");
+
+            if (storedFormData && storedIdForm) {
+              const parsedFormData = JSON.parse(storedFormData);
+              setFormData((prev: any) => ({
+                ...prev,
+                ...parsedFormData,
+              }));
+              setIdFrom(storedIdForm);
+
+              setIds({ patientId: storedPatientId, doctorId });
+
+              // Limpiar sessionStorage después de cargar
+              sessionStorage.removeItem("formData");
+              sessionStorage.removeItem("idForm");
+            }
+
+            setResolviendoIds(false);
+            return;
+          }
+
+          // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+          if (action === "create" && patientDataStr) {
+            try {
+              const patientData = JSON.parse(patientDataStr);
+
+              setIds({ patientId: patientData.id, doctorId });
+
+              setFormData((prev: any) => ({
+                ...prev,
+                patientName: patientData.nombres + " " + patientData.apellidos,
+                numero: prev.numero || "1",
+                cedula: prev.cedula || (patientData.cedula ?? ""),
+                age: calculateAge(patientData.fechaNacimiento ?? ""),
+                direccion: prev.direccion || (patientData.direccion ?? ""),
+                patientPhone: prev.telefono || (patientData.telefono ?? ""),
+                date:
+                  prev.fechaAtencion || new Date().toISOString().split("T")[0],
+              }));
+
+              setResolviendoIds(false);
+              return;
+            } catch (error) {
+              console.error("Error al parsear datos de sessionStorage:", error);
+            }
+          }
+
+          // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
           let patientId: string | undefined;
-          if (cedulaInit || (parsedData && parsedData.cedula)) {
+          if (cedulaInit) {
             const paciente = await loadPatientByCedulaWithFormStats(
-              cedulaInit || parsedData.cedula,
+              cedulaInit,
               "RX-001",
-              doctorId ?? ""
+              doctorId ?? "",
             );
             const doctor = await loadPatient(doctorId || "");
             patientId =
@@ -570,13 +614,12 @@ export default function RadiologyForm() {
                 ...prev,
                 patientName: paciente?.nombres + " " + paciente?.apellidos,
                 numero:
-                prev.numero ||
-                (paciente.siguienteNumeroFormulario?.toString() ?? ""),
+                  prev.numero ||
+                  (paciente.siguienteNumeroFormulario?.toString() ?? ""),
                 cedula: prev.cedula || (paciente?.cedula ?? ""),
                 age: calculateAge(paciente?.fechaNacimiento ?? ""),
                 direccion: prev.direccion || (paciente?.direccion ?? ""),
                 patientPhone: prev.telefono || (paciente?.telefono ?? ""),
-
                 date:
                   prev.fechaAtencion || new Date().toISOString().split("T")[0],
               }));
@@ -601,7 +644,7 @@ export default function RadiologyForm() {
       name: string;
       hasSelect?: boolean;
       options?: string[];
-    }[]
+    }[],
   ) => (
     <Card className="border-gray-200 shadow-md bg-white/95 backdrop-blur-sm">
       <CardHeader className="bg-gradient-to-r from-blue-100 to-cyan-100 border-b border-gray-200">
@@ -634,7 +677,7 @@ export default function RadiologyForm() {
                     formData[
                       `${field.name.replace(
                         "ecoDoppler",
-                        "lado"
+                        "lado",
                       )}` as keyof RadiologyFormData
                     ] as string
                   }
@@ -801,7 +844,6 @@ export default function RadiologyForm() {
                 />
               </div>
             </CardContent>
-            
           </Card>
 
           {renderSection("TOMOGRAFÍA COMPUTARIZADA", [
@@ -1029,14 +1071,14 @@ export default function RadiologyForm() {
               </Button>
 
               <Button
-              type="button"
-              onClick={handleCancel}
-              disabled={isLoading || resolviendoIds || isExporting}
-              className="bg-red-600 hover:bg-red-600 text-white px-6 py-3 shadow-md w-full md:w-auto disabled:opacity-60"
-            >
-              <Ban className="w-5 h-5 mr-2" />
-              Cancelar
-            </Button>
+                type="button"
+                onClick={handleCancel}
+                disabled={isLoading || resolviendoIds || isExporting}
+                className="bg-red-600 hover:bg-red-600 text-white px-6 py-3 shadow-md w-full md:w-auto disabled:opacity-60"
+              >
+                <Ban className="w-5 h-5 mr-2" />
+                Cancelar
+              </Button>
             </div>
           </div>
         </form>

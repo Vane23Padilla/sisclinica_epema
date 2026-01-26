@@ -258,7 +258,7 @@ export default function LaboratoryForm() {
     usePatients();
   const { user } = useAuth?.() ?? { user: null };
   const [cedulaInit] = useState<string>(
-    () => searchParams?.get("cedula") || (params as any)?.cedula || ""
+    () => searchParams?.get("cedula") || (params as any)?.cedula || "",
   );
   const resolvedOnceRef = useRef(false);
 
@@ -283,227 +283,226 @@ export default function LaboratoryForm() {
 
   const [formData, setFormData] = useState<LaboratoryFormData>(() => {
     const defaultData = {
-    horasCurvaToleranciaInput: "",
-    tipoCultivoAntibiogramaInput: "",
-    diasBaarInput: "",
-    diasCoproparasitarioInput: "",
-    tipoMuestraBacteriologiaInput: "",
-    diasZiehlNeelsenInput: "",
-    numero: "",
+      horasCurvaToleranciaInput: "",
+      tipoCultivoAntibiogramaInput: "",
+      diasBaarInput: "",
+      diasCoproparasitarioInput: "",
+      tipoMuestraBacteriologiaInput: "",
+      diasZiehlNeelsenInput: "",
+      numero: "",
 
-    patientName: "",
-    age: "",
-    patientPhone: "",
-    date: "",
-    doctor: "",
-    doctorPhone: "",
-    clinic: "",
-    clinicPhone: "",
+      patientName: "",
+      age: "",
+      patientPhone: "",
+      date: "",
+      doctor: "Martha Lorena Núñez Balladares",
+      doctorPhone: "0960028708",
+      clinic: "Departamento Médico EP-EMA",
+      clinicPhone: "032406940",
 
-    biometriaHematica: false,
-    eritrosedimentacion: false,
-    hematocritoHemoglobina: false,
-    plaquetasHematologia: false,
-    reticulocitos: false,
-    grupoSanguineoFactorRh: false,
-    coombsDirecto: false,
-    coombsIndirecto: false,
-    celulasLE: false,
-    hematozoario: false,
+      biometriaHematica: false,
+      eritrosedimentacion: false,
+      hematocritoHemoglobina: false,
+      plaquetasHematologia: false,
+      reticulocitos: false,
+      grupoSanguineoFactorRh: false,
+      coombsDirecto: false,
+      coombsIndirecto: false,
+      celulasLE: false,
+      hematozoario: false,
 
-    tiempoCoagulacion: false,
-    tiempoSangria: false,
-    plaquetasCoagulacion: false,
-    tp: false,
-    ttp: false,
-    inr: false,
-    tiempoTrombina: false,
-    fibrinogeno: false,
-    dimeroD: false,
+      tiempoCoagulacion: false,
+      tiempoSangria: false,
+      plaquetasCoagulacion: false,
+      tp: false,
+      ttp: false,
+      inr: false,
+      tiempoTrombina: false,
+      fibrinogeno: false,
+      dimeroD: false,
 
-    glucosaAyunas: false,
-    hemoglobinaGlicosilada: false,
-    glucosaPP: false,
-    curvaToleranciaGlucosa: false,
-    horasCurvaTolerancia: "",
-    testSullivan: false,
-    urea: false,
-    bun: false,
-    creatinina: false,
-    acidoUrico: false,
-    colesterol: false,
-    hdlColesterol: false,
-    ldlColesterol: false,
-    trigliceridos: false,
-    lipidosTotales: false,
-    tgoAst: false,
-    tgpAlt: false,
-    gammaGT: false,
-    bilirrubinasTotal: false,
-    bilirrubinasDirecta: false,
-    bilirrubinasIndirecta: false,
-    proteinasTotales: false,
-    albumina: false,
-    globulina: false,
-    amilasa: false,
-    lipasa: false,
-    fosfatasaAlcalina: false,
-    fosfatasaAcida: false,
-    fosfatasaAcidaProstatica: false,
-    ldh: false,
-    electrolitosNaKCl: false,
-    electrolitosNaKClCa: false,
-    calcioTotal: false,
-    calcioIonico: false,
-    fosforo: false,
-    magnesio: false,
-    cpk: false,
-    ckMb: false,
-    troponinaI: false,
-    hierroSerico: false,
-    ferritina: false,
-    transferrina: false,
-    fructosamina: false,
-    peptidoC: false,
-    vitaminaD: false,
+      glucosaAyunas: false,
+      hemoglobinaGlicosilada: false,
+      glucosaPP: false,
+      curvaToleranciaGlucosa: false,
+      horasCurvaTolerancia: "",
+      testSullivan: false,
+      urea: false,
+      bun: false,
+      creatinina: false,
+      acidoUrico: false,
+      colesterol: false,
+      hdlColesterol: false,
+      ldlColesterol: false,
+      trigliceridos: false,
+      lipidosTotales: false,
+      tgoAst: false,
+      tgpAlt: false,
+      gammaGT: false,
+      bilirrubinasTotal: false,
+      bilirrubinasDirecta: false,
+      bilirrubinasIndirecta: false,
+      proteinasTotales: false,
+      albumina: false,
+      globulina: false,
+      amilasa: false,
+      lipasa: false,
+      fosfatasaAlcalina: false,
+      fosfatasaAcida: false,
+      fosfatasaAcidaProstatica: false,
+      ldh: false,
+      electrolitosNaKCl: false,
+      electrolitosNaKClCa: false,
+      calcioTotal: false,
+      calcioIonico: false,
+      fosforo: false,
+      magnesio: false,
+      cpk: false,
+      ckMb: false,
+      troponinaI: false,
+      hierroSerico: false,
+      ferritina: false,
+      transferrina: false,
+      fructosamina: false,
+      peptidoC: false,
+      vitaminaD: false,
 
-    aglutinacionesFebriles: false,
-    astoCuantitativo: false,
-    frLatexCuantitativo: false,
-    pcrCuantitativo: false,
-    pcrUltrasensible: false,
-    factorReumatoideoIgM: false,
-    procalcitonina: false,
-    vdrl: false,
-    ftaAbs: false,
-    hiv12: false,
-    hiv12P24Ag: false,
+      aglutinacionesFebriles: false,
+      astoCuantitativo: false,
+      frLatexCuantitativo: false,
+      pcrCuantitativo: false,
+      pcrUltrasensible: false,
+      factorReumatoideoIgM: false,
+      procalcitonina: false,
+      vdrl: false,
+      ftaAbs: false,
+      hiv12: false,
+      hiv12P24Ag: false,
 
-    t3: false,
-    t4: false,
-    tsh: false,
-    t3Libre: false,
-    t4Libre: false,
-    lh: false,
-    fsh: false,
-    estradiol: false,
-    prolactina: false,
-    progesterona: false,
-    testosteronaTotal: false,
-    testosteronaLibre: false,
-    dheas: false,
-    bHcgCualitativa: false,
-    bHcgCuantitativa: false,
-    cortisolAM: false,
-    cortisolPM: false,
-    acth: false,
-    hgh: false,
-    igf1: false,
-    igfbp3: false,
-    insulina: false,
-    insulinaPP: false,
-    indiceHoma: false,
-    parathormona: false,
+      t3: false,
+      t4: false,
+      tsh: false,
+      t3Libre: false,
+      t4Libre: false,
+      lh: false,
+      fsh: false,
+      estradiol: false,
+      prolactina: false,
+      progesterona: false,
+      testosteronaTotal: false,
+      testosteronaLibre: false,
+      dheas: false,
+      bHcgCualitativa: false,
+      bHcgCuantitativa: false,
+      cortisolAM: false,
+      cortisolPM: false,
+      acth: false,
+      hgh: false,
+      igf1: false,
+      igfbp3: false,
+      insulina: false,
+      insulinaPP: false,
+      indiceHoma: false,
+      parathormona: false,
 
-    psaTotal: false,
-    psaLibre: false,
-    tiroglobulina: false,
-    afp: false,
-    cea: false,
-    ca125: false,
-    ca153: false,
-    ca199: false,
-    ca724: false,
-    cyfra: false,
-    he4: false,
-    b2Microglobulina: false,
+      psaTotal: false,
+      psaLibre: false,
+      tiroglobulina: false,
+      afp: false,
+      cea: false,
+      ca125: false,
+      ca153: false,
+      ca199: false,
+      ca724: false,
+      cyfra: false,
+      he4: false,
+      b2Microglobulina: false,
 
-    hPylori: false,
-    hPyloriIgG: false,
-    hPyloriIgM: false,
-    acAntiAtg: false,
-    acAntiTpo: false,
-    acAntiReceptorTsh: false,
-    igE: false,
-    igG: false,
-    igA: false,
-    igM: false,
-    anca: false,
-    ana: false,
-    acAntiDnads: false,
-    acAntiCcp: false,
-    c3: false,
-    c4: false,
+      hPylori: false,
+      hPyloriIgG: false,
+      hPyloriIgM: false,
+      acAntiAtg: false,
+      acAntiTpo: false,
+      acAntiReceptorTsh: false,
+      igE: false,
+      igG: false,
+      igA: false,
+      igM: false,
+      anca: false,
+      ana: false,
+      acAntiDnads: false,
+      acAntiCcp: false,
+      c3: false,
+      c4: false,
 
-    torch: false,
-    torchIgG: false,
-    torchIgM: false,
-    toxoplasma: false,
-    toxoplasmaIgG: false,
-    toxoplasmaIgM: false,
-    rubeola: false,
-    rubeolaIgG: false,
-    rubeolaIgM: false,
-    citomegalovirus: false,
-    citomegalovirusIgG: false,
-    citomegalovirusIgM: false,
-    herpesI: false,
-    herpesIIgG: false,
-    herpesIIgM: false,
-    herpesII: false,
-    herpesIIIIgG: false,
-    herpesIIIIgM: false,
-    mononucleosis: false,
-    epsteinBarr: false,
-    epsteinBarrIgG: false,
-    epsteinBarrIgM: false,
-    acAntiMycobacterium: false,
-    hepatitisA: false,
-    hepatitisAIgG: false,
-    hepatitisAIgM: false,
-    hepatitisBHbsAg: false,
-    hepatitisC: false,
+      torch: false,
+      torchIgG: false,
+      torchIgM: false,
+      toxoplasma: false,
+      toxoplasmaIgG: false,
+      toxoplasmaIgM: false,
+      rubeola: false,
+      rubeolaIgG: false,
+      rubeolaIgM: false,
+      citomegalovirus: false,
+      citomegalovirusIgG: false,
+      citomegalovirusIgM: false,
+      herpesI: false,
+      herpesIIgG: false,
+      herpesIIgM: false,
+      herpesII: false,
+      herpesIIIIgG: false,
+      herpesIIIIgM: false,
+      mononucleosis: false,
+      epsteinBarr: false,
+      epsteinBarrIgG: false,
+      epsteinBarrIgM: false,
+      acAntiMycobacterium: false,
+      hepatitisA: false,
+      hepatitisAIgG: false,
+      hepatitisAIgM: false,
+      hepatitisBHbsAg: false,
+      hepatitisC: false,
 
-    elementalMicroscopico: false,
-    gramGotaFresca: false,
-    cultivoAntibiograma: false,
-    tipoCultivoAntibiograma: "",
-    microalbuminuria: false,
-    proteinogramaCreatinina: false,
-    baar: false,
-    diasBaar: "",
-    panelDrogas: false,
+      elementalMicroscopico: false,
+      gramGotaFresca: false,
+      cultivoAntibiograma: false,
+      tipoCultivoAntibiograma: "",
+      microalbuminuria: false,
+      proteinogramaCreatinina: false,
+      baar: false,
+      diasBaar: "",
+      panelDrogas: false,
 
-    coproparasitario: false,
-    coproparasitarioSeriado: false,
-    diasCoproparasitario: "",
-    sangreOculta: false,
-    pmn: false,
-    rotavirus: false,
-    adenovirus: false,
-    helicobacterPyloriAntigeno: false,
-    azucaresReductores: false,
-    agGiardiaLamblia: false,
-    coprocultivo: false,
-    calprotectina: false,
+      coproparasitario: false,
+      coproparasitarioSeriado: false,
+      diasCoproparasitario: "",
+      sangreOculta: false,
+      pmn: false,
+      rotavirus: false,
+      adenovirus: false,
+      helicobacterPyloriAntigeno: false,
+      azucaresReductores: false,
+      agGiardiaLamblia: false,
+      coprocultivo: false,
+      calprotectina: false,
 
-    muestraBacteriologia: false,
-    tipoMuestraBacteriologia: "",
-    gram: false,
-    fresco: false,
-    koh: false,
-    ziehlNeelsen: false,
-    diasZiehlNeelsen: "",
-    hemocultivo: false,
-    cultivoAntibiogramaBacteriologia: false,
+      muestraBacteriologia: false,
+      tipoMuestraBacteriologia: "",
+      gram: false,
+      fresco: false,
+      koh: false,
+      ziehlNeelsen: false,
+      diasZiehlNeelsen: "",
+      hemocultivo: false,
+      cultivoAntibiogramaBacteriologia: false,
 
-    papTest: false,
-    espermograma: false,
-    eosinofilosMocoNasal: false,
-    covidAntigeno: false,
-    covidIgG: false,
-    covidIgM: false,
-
+      papTest: false,
+      espermograma: false,
+      eosinofilosMocoNasal: false,
+      covidAntigeno: false,
+      covidIgG: false,
+      covidIgM: false,
     };
 
     if (typeof window !== "undefined") {
@@ -542,51 +541,95 @@ export default function LaboratoryForm() {
 
     (async () => {
       try {
+        const action = sessionStorage.getItem("action");
+        const patientDataStr = sessionStorage.getItem("patientData");
+        const storedIdForm = sessionStorage.getItem("idForm"); // 👈 AGREGAR
 
-          let doctorId: string | undefined =
-            (user as any)?.id ??
-            (() => {
-              try {
-                const raw = localStorage.getItem("userData");
-                if (!raw) return undefined;
-                const u = JSON.parse(raw);
-                return u?.id;
-              } catch {
-                return undefined;
-              }
-            })();
-
-          let patientId: string | undefined;
-          if (cedulaInit || (formData && formData.cedula)) {
-            const paciente = await loadPatientByCedulaWithFormStats(
-              cedulaInit || formData.cedula,
-              "LAB-CLINICO",
-              doctorId ?? ""
-            );
-            const doctor = await loadPatient(doctorId || "");
-            patientId =
-              paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
-
-            if (paciente && !idForm) {
-              setFormData((prev: any) => ({
-                ...prev,
-                patientName: paciente?.nombres + " " + paciente?.apellidos,
-                cedula: prev.cedula || (paciente?.cedula ?? ""),
-                age: calculateAge(paciente?.fechaNacimiento ?? ""),
-                direccion: prev.direccion || (paciente?.direccion ?? ""),
-                patientPhone: prev.telefono || (paciente?.telefono ?? ""),
-
-                date:
-                  prev.fechaAtencion || new Date().toISOString().split("T")[0],
-                numero:
-                  prev.numero ||
-                  (paciente.siguienteNumeroFormulario?.toString() ?? ""),
-              }));
+        let doctorId: string | undefined =
+          (user as any)?.id ??
+          (() => {
+            try {
+              const raw = localStorage.getItem("userData");
+              if (!raw) return undefined;
+              const u = JSON.parse(raw);
+              return u?.id;
+            } catch {
+              return undefined;
             }
+          })();
+
+        // SI ES "EDIT", NO LLAMAR A LA API
+        if (storedIdForm || action === "edit") {
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedPatientId = sessionStorage.getItem("patientId");
+
+          if (storedFormData) {
+            const parsedFormData = JSON.parse(storedFormData);
+            setFormData(parsedFormData); // ⚠️ Usa setData() en MSP-014
+
+            setIds({ patientId: storedPatientId, doctorId });
           }
 
-          setIds({ patientId, doctorId });
-        
+          setResolviendoIds(false);
+          return;
+        }
+
+        // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+        if (action === "create" && patientDataStr) {
+          try {
+            const patientData = JSON.parse(patientDataStr);
+
+            setIds({ patientId: patientData.id, doctorId });
+
+            setFormData((prev: any) => ({
+              ...prev,
+              patientName: patientData.nombres + " " + patientData.apellidos,
+              cedula: prev.cedula || (patientData.cedula ?? ""),
+              age: calculateAge(patientData.fechaNacimiento ?? ""),
+              direccion: prev.direccion || (patientData.direccion ?? ""),
+              patientPhone: prev.telefono || (patientData.telefono ?? ""),
+              date:
+                prev.fechaAtencion || new Date().toISOString().split("T")[0],
+              numero: prev.numero || "1",
+            }));
+
+            setResolviendoIds(false);
+            return;
+          } catch (error) {
+            console.error("Error al parsear datos de sessionStorage:", error);
+          }
+        }
+
+        // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
+        let patientId: string | undefined;
+        if (cedulaInit || (formData && formData.cedula)) {
+          const paciente = await loadPatientByCedulaWithFormStats(
+            cedulaInit || formData.cedula,
+            "LAB-CLINICO",
+            doctorId ?? "",
+          );
+          const doctor = await loadPatient(doctorId || "");
+          patientId =
+            paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
+
+          if (paciente && !idForm) {
+            setFormData((prev: any) => ({
+              ...prev,
+              patientName: paciente?.nombres + " " + paciente?.apellidos,
+              cedula: prev.cedula || (paciente?.cedula ?? ""),
+              age: calculateAge(paciente?.fechaNacimiento ?? ""),
+              direccion: prev.direccion || (paciente?.direccion ?? ""),
+              patientPhone: prev.telefono || (paciente?.telefono ?? ""),
+              date:
+                prev.fechaAtencion || new Date().toISOString().split("T")[0],
+              numero:
+                prev.numero ||
+                (paciente.siguienteNumeroFormulario?.toString() ?? ""),
+            }));
+          }
+        }
+
+        setIds({ patientId, doctorId });
       } catch (e) {
         console.error("No se pudieron resolver IDs", e);
         setIds({});
@@ -597,7 +640,7 @@ export default function LaboratoryForm() {
   }, []);
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value, type } = e.target as HTMLInputElement;
 
@@ -621,7 +664,7 @@ export default function LaboratoryForm() {
 
       if (!response.ok) {
         throw new Error(
-          `Error al cargar el archivo: ${response.status} ${response.statusText}`
+          `Error al cargar el archivo: ${response.status} ${response.statusText}`,
         );
       }
 
@@ -629,7 +672,7 @@ export default function LaboratoryForm() {
 
       if (!arrayBuffer || arrayBuffer.byteLength === 0) {
         throw new Error(
-          "El archivo Excel está vacío o no se pudo cargar correctamente"
+          "El archivo Excel está vacío o no se pudo cargar correctamente",
         );
       }
 
@@ -640,7 +683,7 @@ export default function LaboratoryForm() {
 
       if (!worksheet) {
         throw new Error(
-          "No se encontró la hoja de trabajo en el archivo Excel"
+          "No se encontró la hoja de trabajo en el archivo Excel",
         );
       }
 
@@ -941,7 +984,7 @@ export default function LaboratoryForm() {
     } else
       toast.error(
         errorRegisterCompleteForm ||
-          "Error al registrar el formulario de laboratorio clínico"
+          "Error al registrar el formulario de laboratorio clínico",
       );
   };
 
@@ -981,7 +1024,7 @@ export default function LaboratoryForm() {
       if (!response) {
         toast.error(
           errorRegisterCompleteForm ||
-            "Error al registrar el formulario de urgencias"
+            "Error al registrar el formulario de urgencias",
         );
         return;
       }
@@ -1007,7 +1050,7 @@ export default function LaboratoryForm() {
       hasInput?: boolean;
       inputType?: string;
       inputName?: string;
-    }[]
+    }[],
   ) => (
     <Card className="border-gray-200 shadow-md bg-white/95 backdrop-blur-sm">
       <CardHeader className="bg-gradient-to-r from-blue-100 to-cyan-100 border-b border-gray-200">

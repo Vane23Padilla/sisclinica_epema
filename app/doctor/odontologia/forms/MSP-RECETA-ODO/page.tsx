@@ -84,7 +84,7 @@ function isoToDate(iso?: string) {
 function setDate(
   ws: ExcelJS.Worksheet,
   addr: string | undefined,
-  iso?: string
+  iso?: string,
 ) {
   if (!addr) return;
   const dt = isoToDate(iso);
@@ -130,7 +130,7 @@ function writeLinesDown(
   ws: ExcelJS.Worksheet,
   startAddr: string,
   text: string,
-  opts?: { maxCharsPerLine?: number; stopBeforeAddr?: string }
+  opts?: { maxCharsPerLine?: number; stopBeforeAddr?: string },
 ) {
   const { col, row } = parseCellAddress(startAddr);
   const maxCharsPerLine = opts?.maxCharsPerLine ?? 70;
@@ -191,7 +191,7 @@ async function exportToExcel(formData: RecetaOdontologicaFormData) {
       const medicamentosText = formData.medicamentos
         .map(
           (med) =>
-            `${med.nombre} ${med.dosis} - ${med.frecuencia} - ${med.duracion}`
+            `${med.nombre} ${med.dosis} - ${med.frecuencia} - ${med.duracion}`,
         )
         .join("\n");
 
@@ -267,7 +267,7 @@ export default function RecetaOdontologicaForm() {
       medicamentos: [newMedicamento()],
       indicaciones: "",
       signosAlarma: "",
-      firmaMedico: "",
+      firmaMedico: "Mayra Cajamarca Moyolema",
     };
 
     if (typeof window !== "undefined") {
@@ -313,6 +313,10 @@ export default function RecetaOdontologicaForm() {
 
     (async () => {
       try {
+        const action = sessionStorage.getItem("action");
+        const patientDataStr = sessionStorage.getItem("patientData");
+        const storedIdForm = sessionStorage.getItem("idForm"); // 👈 AGREGAR
+
         let doctorId: string | undefined =
           (user as any)?.id ??
           (() => {
@@ -326,12 +330,53 @@ export default function RecetaOdontologicaForm() {
             }
           })();
 
+        // SI ES "EDIT", NO LLAMAR A LA API
+        if (storedIdForm || action === "edit") {
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedPatientId = sessionStorage.getItem("patientId");
+
+          if (storedFormData) {
+            const parsedFormData = JSON.parse(storedFormData);
+            setFormData(parsedFormData); // ⚠️ Usa setData() en MSP-014
+
+            setIds({ patientId: storedPatientId, doctorId });
+          }
+
+          setResolviendoIds(false);
+          return;
+        }
+
+        // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+        if (action === "create" && patientDataStr) {
+          try {
+            const patientData = JSON.parse(patientDataStr);
+
+            setIds({ patientId: patientData.id, doctorId });
+
+            setFormData((prev) => ({
+              ...prev,
+              nombrePaciente: `${patientData.nombres ?? ""} ${
+                patientData.apellidos ?? ""
+              }`.trim(),
+              edad: patientData.edad?.toString?.() ?? prev.edad,
+              historiaClinicaNro: "",
+              recetaNro: prev.recetaNro || "1",
+            }));
+
+            setResolviendoIds(false);
+            return;
+          } catch (error) {
+            console.error("Error al parsear datos de sessionStorage:", error);
+          }
+        }
+
+        // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
         let patientId: string | undefined;
         if (cedula || cedulaSS) {
           const paciente = await loadPatientByCedulaWithFormStats(
             cedula || cedulaSS,
             "MSP-RECETA-ODO",
-            doctorId ?? ""
+            doctorId ?? "",
           );
           patientId =
             paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
@@ -366,7 +411,7 @@ export default function RecetaOdontologicaForm() {
 
   const setField = <K extends keyof RecetaOdontologicaFormData>(
     key: K,
-    value: RecetaOdontologicaFormData[K]
+    value: RecetaOdontologicaFormData[K],
   ) => setFormData((p) => ({ ...p, [key]: value }));
 
   const handleChange =
@@ -392,7 +437,7 @@ export default function RecetaOdontologicaForm() {
       setFormData((p) => ({
         ...p,
         medicamentos: p.medicamentos.map((m) =>
-          m.id === id ? { ...m, [field]: e.target.value } : m
+          m.id === id ? { ...m, [field]: e.target.value } : m,
         ),
       }));
 
@@ -483,7 +528,7 @@ export default function RecetaOdontologicaForm() {
 
       if (!response) {
         toast.error(
-          errorRegisterCompleteForm || "Error al registrar la receta"
+          errorRegisterCompleteForm || "Error al registrar la receta",
         );
         return;
       }

@@ -23,4 +23,9 @@ export interface FormHistoryRepository {
     formCode?: string,
     formType?: string,
   ): Promise<FormHistory[]>;
+
+
+// 👇 AGREGAR ESTOS DOS MÉTODOS
+  findById(formId: string): Promise<FormHistory | null>;
+  delete(formId: string): Promise<void>;
 }

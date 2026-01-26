@@ -84,7 +84,7 @@ function isoToDate(iso?: string) {
 function setDate(
   ws: ExcelJS.Worksheet,
   addr: string | undefined,
-  iso?: string
+  iso?: string,
 ) {
   if (!addr) return;
   const dt = isoToDate(iso);
@@ -130,7 +130,7 @@ function writeLinesDown(
   ws: ExcelJS.Worksheet,
   startAddr: string,
   text: string,
-  opts?: { maxCharsPerLine?: number; stopBeforeAddr?: string }
+  opts?: { maxCharsPerLine?: number; stopBeforeAddr?: string },
 ) {
   const { col, row } = parseCellAddress(startAddr);
   const maxCharsPerLine = opts?.maxCharsPerLine ?? 70;
@@ -191,7 +191,7 @@ async function exportToExcel(formData: RecetaOdontologicaFormData) {
       const medicamentosText = formData.medicamentos
         .map(
           (med) =>
-            `${med.nombre} ${med.dosis} - ${med.frecuencia} - ${med.duracion}`
+            `${med.nombre} ${med.dosis} - ${med.frecuencia} - ${med.duracion}`,
         )
         .join("\n");
 
@@ -265,7 +265,7 @@ export default function RecetaOdontologicaForm() {
       medicamentos: [newMedicamento()],
       indicaciones: "",
       signosAlarma: "",
-      firmaMedico: "",
+      firmaMedico: "Martha Lorena Núñez Balladares",
     };
 
     if (typeof window !== "undefined") {
@@ -306,18 +306,22 @@ export default function RecetaOdontologicaForm() {
     sessionStorage.removeItem("idForm");
     sessionStorage.removeItem("cedula");
   };
+
   useEffect(() => {
     if (fetchedRef.current) return;
     fetchedRef.current = true;
 
     (async () => {
       try {
+        const action = sessionStorage.getItem("action");
+        const patientDataStr = sessionStorage.getItem("patientData");
+        const storedIdForm = sessionStorage.getItem("idForm"); // 👈 AGREGAR
+
         let doctorId: string | undefined =
           (user as any)?.id ??
           (() => {
             try {
               const raw = localStorage.getItem("userData");
-              console.log("raw :", raw);
               if (!raw) return undefined;
               const u = JSON.parse(raw);
               return u?.id;
@@ -326,20 +330,55 @@ export default function RecetaOdontologicaForm() {
             }
           })();
 
-        console.log(doctorId);
-        console.log(cedula);
-        console.log(cedulaSS);
+        // SI ES "EDIT", NO LLAMAR A LA API
+        if (storedIdForm || action === "edit") {
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedPatientId = sessionStorage.getItem("patientId");
 
+          if (storedFormData) {
+            const parsedFormData = JSON.parse(storedFormData);
+            setFormData(parsedFormData); // ⚠️ Usa setData() en MSP-014
+
+            setIds({ patientId: storedPatientId, doctorId });
+          }
+
+          setResolviendoIds(false);
+          return;
+        }
+
+        // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+        if (action === "create" && patientDataStr) {
+          try {
+            const patientData = JSON.parse(patientDataStr);
+
+            setIds({ patientId: patientData.id, doctorId });
+
+            setFormData((prev) => ({
+              ...prev,
+              nombrePaciente: `${patientData.nombres ?? ""} ${
+                patientData.apellidos ?? ""
+              }`.trim(),
+              edad: patientData.edad?.toString?.() ?? prev.edad,
+              historiaClinicaNro: "",
+              recetaNro: prev.recetaNro || "1",
+            }));
+
+            setResolviendoIds(false);
+            return;
+          } catch (error) {
+            console.error("Error al parsear datos de sessionStorage:", error);
+          }
+        }
+
+        // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
         let patientId: string | undefined;
         if (cedula || cedulaSS) {
           const paciente = await loadPatientByCedulaWithFormStats(
             cedula || cedulaSS,
             "MSP-RECETA",
-            doctorId ?? ""
+            doctorId ?? "",
           );
-          console.log("💻 - INFO - PACIENTE : ", doctorId);
 
-          console.log("💻 - INFO - PACIENTE : ", paciente);
           patientId =
             paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
 
@@ -370,9 +409,10 @@ export default function RecetaOdontologicaForm() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
   const setField = <K extends keyof RecetaOdontologicaFormData>(
     key: K,
-    value: RecetaOdontologicaFormData[K]
+    value: RecetaOdontologicaFormData[K],
   ) => setFormData((p) => ({ ...p, [key]: value }));
 
   const handleChange =
@@ -398,7 +438,7 @@ export default function RecetaOdontologicaForm() {
       setFormData((p) => ({
         ...p,
         medicamentos: p.medicamentos.map((m) =>
-          m.id === id ? { ...m, [field]: e.target.value } : m
+          m.id === id ? { ...m, [field]: e.target.value } : m,
         ),
       }));
 
@@ -634,31 +674,31 @@ export default function RecetaOdontologicaForm() {
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6">
-                         <Textarea
-                           value={formData.medicamentos
-                             .map((med) => med.nombre)
-                             .join("\n")}
-                           onChange={(e) => {
-                             const lines = e.target.value.split("\n");
-                             const newMedicamentos = lines.map((line) => ({
-                               id: crypto.randomUUID(),
-                               nombre: line,
-                               dosis: "",
-                               frecuencia: "",
-                               duracion: "",
-                             }));
-                             setFormData((prev) => ({
-                               ...prev,
-                               medicamentos:
-                                 newMedicamentos.length > 0
-                                   ? newMedicamentos
-                                   : [newMedicamento()],
-                             }));
-                           }}
-                           className="border-gray-300 focus:border-blue-500 min-h-40"
-                           placeholder="Ingrese los medicamentos (uno por línea)"
-                         />
-                       </CardContent>
+              <Textarea
+                value={formData.medicamentos
+                  .map((med) => med.nombre)
+                  .join("\n")}
+                onChange={(e) => {
+                  const lines = e.target.value.split("\n");
+                  const newMedicamentos = lines.map((line) => ({
+                    id: crypto.randomUUID(),
+                    nombre: line,
+                    dosis: "",
+                    frecuencia: "",
+                    duracion: "",
+                  }));
+                  setFormData((prev) => ({
+                    ...prev,
+                    medicamentos:
+                      newMedicamentos.length > 0
+                        ? newMedicamentos
+                        : [newMedicamento()],
+                  }));
+                }}
+                className="border-gray-300 focus:border-blue-500 min-h-40"
+                placeholder="Ingrese los medicamentos (uno por línea)"
+              />
+            </CardContent>
           </Card>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

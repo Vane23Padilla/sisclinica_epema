@@ -8,7 +8,7 @@ export class GetDoctorsUseCase {
   async execute(): Promise<User[]> {
     const allUsers = await this.userRepository.findAll();
     let doctors = allUsers.filter(
-      (user) => user.tipo === "doctor" && user.activo
+      (user) => user.tipo === "doctor" 
     );
     doctors.sort(
       (a, b) =>

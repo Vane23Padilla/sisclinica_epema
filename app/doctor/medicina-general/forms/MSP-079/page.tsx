@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { useCompleteForms } from "@/src/presentation/hooks/useCompleteForms";
 import { Toaster } from "@/components/ui/sonner";
 import { useRouter as Rout } from "next/navigation";
+import { MSP079DiagnosticRow } from "@/components/MSP079DiagnosticRow";
 
 const CELL = {
   formularioN: "D3",
@@ -224,7 +225,7 @@ function isoToDate(iso?: string) {
 function setDate(
   ws: ExcelJS.Worksheet,
   addr: string | undefined,
-  iso?: string
+  iso?: string,
 ) {
   if (!addr) return;
   const dt = isoToDate(iso);
@@ -247,18 +248,18 @@ function parseCellAddress(addr: string): { col: string; row: number } {
 // Helper function to split text into lines with max characters per line
 function splitTextIntoLines(text: string, maxCharsPerLine: number): string[] {
   if (!text || text.trim() === "") return [];
-  
+
   const paragraphs = text.split(/\n+/);
   const lines: string[] = [];
-  
+
   for (const paragraph of paragraphs) {
     if (paragraph.trim() === "") continue;
-    
+
     if (paragraph.length <= maxCharsPerLine) {
       lines.push(paragraph.trim());
       continue;
     }
-    
+
     const words = paragraph.split(/\s+/);
     let currentLine = "";
 
@@ -273,9 +274,9 @@ function splitTextIntoLines(text: string, maxCharsPerLine: number): string[] {
         }
         continue;
       }
-      
+
       const testLine = currentLine ? `${currentLine} ${word}` : word;
-      
+
       if (testLine.length <= maxCharsPerLine) {
         currentLine = testLine;
       } else {
@@ -301,39 +302,41 @@ function writeTextInMultipleCells(
   startRow: number,
   text: string,
   charsPerCell: number,
-  maxRows: number
+  maxRows: number,
 ) {
   if (!text || !text.trim()) {
     ws.getCell(`${startCol}${startRow}`).value = "";
     return;
   }
 
-  console.log(`📝 writeTextInMultipleCells: Starting at ${startCol}${startRow}`);
+  console.log(
+    `📝 writeTextInMultipleCells: Starting at ${startCol}${startRow}`,
+  );
   console.log(`📝 Text: "${text.substring(0, 50)}..."`);
   console.log(`📝 Chars per cell: ${charsPerCell}, Max rows: ${maxRows}`);
-  
+
   const userLines = text.split(/\n/);
   const finalLines: string[] = [];
-  
+
   for (const userLine of userLines) {
     const trimmedLine = userLine.trim();
-    
+
     if (!trimmedLine) {
       finalLines.push("");
       continue;
     }
-    
+
     if (trimmedLine.length <= charsPerCell) {
       finalLines.push(trimmedLine);
       continue;
     }
-    
+
     const words = trimmedLine.split(/\s+/);
     let currentLine = "";
-    
+
     for (const word of words) {
       const testLine = currentLine ? `${currentLine} ${word}` : word;
-      
+
       if (testLine.length <= charsPerCell) {
         currentLine = testLine;
       } else {
@@ -343,29 +346,38 @@ function writeTextInMultipleCells(
         currentLine = word;
       }
     }
-    
+
     if (currentLine) {
       finalLines.push(currentLine);
     }
   }
-  
-  console.log(`📝 Generated ${finalLines.length} lines after respecting Enter keys`);
-  
+
+  console.log(
+    `📝 Generated ${finalLines.length} lines after respecting Enter keys`,
+  );
+
   for (let i = 0; i < Math.min(finalLines.length, maxRows); i++) {
     const cellAddr = `${startCol}${startRow + i}`;
     const cell = ws.getCell(cellAddr);
     cell.value = finalLines[i];
     cell.alignment = { wrapText: false, vertical: "top", horizontal: "left" };
     cell.font = { name: "Arial", size: 10 };
-    console.log(`✅ Wrote to ${cellAddr}: "${finalLines[i].substring(0, 40)}..."`);
+    console.log(
+      `✅ Wrote to ${cellAddr}: "${finalLines[i].substring(0, 40)}..."`,
+    );
   }
-  
+
   for (let i = finalLines.length; i < maxRows; i++) {
     const cellAddr = `${startCol}${startRow + i}`;
     ws.getCell(cellAddr).value = "";
   }
-  
-  console.log(`✅ writeTextInMultipleCells: Done! Wrote ${Math.min(finalLines.length, maxRows)} lines`);
+
+  console.log(
+    `✅ writeTextInMultipleCells: Done! Wrote ${Math.min(
+      finalLines.length,
+      maxRows,
+    )} lines`,
+  );
 }
 
 async function exportToExcel(formData: MedicalRetiroFormData) {
@@ -505,9 +517,9 @@ export default function MedicalRetiroForm() {
   const [formData, setFormData] = useState<MedicalRetiroFormData>(() => {
     const defaultData = {
       formularioN: "",
-      institucionSistema: "",
-      establecimientoSaludEmpresa: "",
-      unicodigo: "",
+      institucionSistema: "EP - EMA",
+      establecimientoSaludEmpresa: "EP - EMA",
+      unicodigo: "34018",
       apellidos: "",
       nombres: "",
       sexo: "",
@@ -549,8 +561,8 @@ export default function MedicalRetiroForm() {
       detalleEstadoSalud: "",
       fechaAtencion: "",
       horaAtencion: "",
-      profesionalNombres: "",
-      profesionalCodigo: "",
+      profesionalNombres: "Martha Lorena Núñez Balladares",
+      profesionalCodigo: "MSP L42 F118 N 352",
       thNombreApellido: "",
     };
 
@@ -590,6 +602,10 @@ export default function MedicalRetiroForm() {
 
     (async () => {
       try {
+        const action = sessionStorage.getItem("action");
+        const patientDataStr = sessionStorage.getItem("patientData");
+        const storedIdForm = sessionStorage.getItem("idForm"); // 👈 AGREGAR
+
         let doctorId: string | undefined =
           (user as any)?.id ??
           (() => {
@@ -603,12 +619,57 @@ export default function MedicalRetiroForm() {
             }
           })();
 
+        // SI ES "EDIT", NO LLAMAR A LA API
+        if (storedIdForm || action === "edit") {
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedPatientId = sessionStorage.getItem("patientId");
+
+          if (storedFormData) {
+            const parsedFormData = JSON.parse(storedFormData);
+            setFormData(parsedFormData); // ⚠️ Usa setData() en MSP-014
+
+            setIds({ patientId: storedPatientId, doctorId });
+          }
+
+          setResolviendoIds(false);
+          return;
+        }
+
+        // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+        if (action === "create" && patientDataStr) {
+          try {
+            const patientData = JSON.parse(patientDataStr);
+
+            setIds({ patientId: patientData.id, doctorId });
+
+            setFormData((prev) => ({
+              ...prev,
+              nombres: patientData.nombres ?? "",
+              apellidos: patientData.apellidos ?? "",
+              cedula: patientData.cedula ?? "",
+              sexo:
+                patientData.genero === "Masculino"
+                  ? "M"
+                  : patientData.genero === "Femenino"
+                    ? "F"
+                    : "",
+              formularioN: prev.formularioN || "1",
+            }));
+
+            setResolviendoIds(false);
+            return;
+          } catch (error) {
+            console.error("Error al parsear datos de sessionStorage:", error);
+          }
+        }
+
+        // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
         let patientId: string | undefined;
         if (cedula || (formData && formData.cedula)) {
           const paciente = await loadPatientByCedulaWithFormStats(
             cedula || formData.cedula,
             "MSP-079",
-            doctorId ?? ""
+            doctorId ?? "",
           );
           patientId =
             paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
@@ -623,8 +684,8 @@ export default function MedicalRetiroForm() {
                 paciente.genero === "Masculino"
                   ? "M"
                   : paciente.genero === "Femenino"
-                  ? "F"
-                  : ""
+                    ? "F"
+                    : ""
               }`,
               formularioN:
                 prev.formularioN ||
@@ -646,7 +707,7 @@ export default function MedicalRetiroForm() {
 
   const setField = <K extends keyof MedicalRetiroFormData>(
     key: K,
-    value: MedicalRetiroFormData[K]
+    value: MedicalRetiroFormData[K],
   ) => setFormData((p) => ({ ...p, [key]: value }));
 
   const handleChange =
@@ -672,7 +733,7 @@ export default function MedicalRetiroForm() {
       setFormData((p) => ({
         ...p,
         examenes: p.examenes.map((r) =>
-          r.id === id ? { ...r, [field]: e.target.value } : r
+          r.id === id ? { ...r, [field]: e.target.value } : r,
         ),
       }));
 
@@ -694,7 +755,7 @@ export default function MedicalRetiroForm() {
       setFormData((p) => ({
         ...p,
         diagnosticos: p.diagnosticos.map((r) =>
-          r.id === id ? { ...r, [field]: e.target.value } : r
+          r.id === id ? { ...r, [field]: e.target.value } : r,
         ),
       }));
 
@@ -731,7 +792,6 @@ export default function MedicalRetiroForm() {
       file_url: "",
     };
 
-
     let response;
 
     if (idForm) {
@@ -748,7 +808,7 @@ export default function MedicalRetiroForm() {
       handleCancel();
     } else
       toast.error(
-        errorRegisterCompleteForm || "Error al registrar el formulario"
+        errorRegisterCompleteForm || "Error al registrar el formulario",
       );
   };
 
@@ -789,7 +849,7 @@ export default function MedicalRetiroForm() {
 
       if (!response) {
         toast.error(
-          errorRegisterCompleteForm || "Error al registrar el formulario"
+          errorRegisterCompleteForm || "Error al registrar el formulario",
         );
         return;
       }
@@ -1164,76 +1224,75 @@ export default function MedicalRetiroForm() {
                 </div>
 
                 {formData.diagnosticos.map((row) => (
-                  <div
+                  <MSP079DiagnosticRow
                     key={row.id}
-                    className="grid grid-cols-10 border-b border-gray-100"
-                  >
-                    <div className="col-span-3 p-2">
-                      <Input
-                        value={row.descripcion}
-                        onChange={handleDiagnosticoChange(
-                          row.id,
-                          "descripcion"
-                        )}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.cie}
-                        onChange={handleDiagnosticoChange(row.id, "cie")}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.oit}
-                        onChange={handleDiagnosticoChange(row.id, "oit")}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.presuntivo}
-                        onChange={handleDiagnosticoChange(row.id, "presuntivo")}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.defInicial}
-                        onChange={handleDiagnosticoChange(row.id, "defInicial")}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.defInicialCL}
-                        onChange={handleDiagnosticoChange(
-                          row.id,
-                          "defInicialCL"
-                        )}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.defControl}
-                        onChange={handleDiagnosticoChange(row.id, "defControl")}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2 flex items-center justify-center">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="text-red-600"
-                        onClick={() => removeDiagnostico(row.id)}
-                      >
-                        ✕
-                      </Button>
-                    </div>
-                  </div>
+                    descripcion={row.descripcion}
+                    cie={row.cie}
+                    oit={row.oit} // ← AGREGAR ESTA LÍNEA
+                    presuntivo={row.presuntivo}
+                    defInicial={row.defInicial}
+                    defInicialCL={row.defInicialCL}
+                    defControl={row.defControl}
+                    onDescripcionChange={(value) =>
+                      handleDiagnosticoChange(
+                        row.id,
+                        "descripcion",
+                      )({
+                        target: { value },
+                      } as any)
+                    }
+                    onCieChange={(value) =>
+                      handleDiagnosticoChange(
+                        row.id,
+                        "cie",
+                      )({
+                        target: { value },
+                      } as any)
+                    }
+                    onOitChange={(
+                      value, // ← AGREGAR ESTA FUNCIÓN
+                    ) =>
+                      handleDiagnosticoChange(
+                        row.id,
+                        "oit",
+                      )({
+                        target: { value },
+                      } as any)
+                    }
+                    onPresuntivoChange={(value) =>
+                      handleDiagnosticoChange(
+                        row.id,
+                        "presuntivo",
+                      )({
+                        target: { value },
+                      } as any)
+                    }
+                    onDefInicialChange={(value) =>
+                      handleDiagnosticoChange(
+                        row.id,
+                        "defInicial",
+                      )({
+                        target: { value },
+                      } as any)
+                    }
+                    onDefInicialCLChange={(value) =>
+                      handleDiagnosticoChange(
+                        row.id,
+                        "defInicialCL",
+                      )({
+                        target: { value },
+                      } as any)
+                    }
+                    onDefControlChange={(value) =>
+                      handleDiagnosticoChange(
+                        row.id,
+                        "defControl",
+                      )({
+                        target: { value },
+                      } as any)
+                    }
+                    onRemove={() => removeDiagnostico(row.id)}
+                  />
                 ))}
               </div>
 

@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
+import { MySQLFormHistoryRepository } from "@/src/infrastructure/repositories/MySQLFormHistoryRepository";
 
-export const runtime = "nodejs"; // permite usar fs
-export const dynamic = "force-dynamic"; // evita cacheo
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const formRepository = new MySQLFormHistoryRepository();
 
 // GET - Leer archivo Excel como base64
 export async function GET(
@@ -22,9 +25,7 @@ export async function GET(
   const filePath = path.join(dir, `${id}.xlsx`);
 
   try {
-    // No hace daño: crea la carpeta si no existe (no-op si ya existe)
     await fs.mkdir(dir, { recursive: true });
-
     const fileBuffer = await fs.readFile(filePath);
     const base64 = fileBuffer.toString("base64");
     return NextResponse.json({ data: base64 });
@@ -60,15 +61,12 @@ export async function PUT(
       );
     }
 
-    // Directorio donde guardar los JSON de Luckysheet
     const utilsDir = path.join(process.cwd(), "lib", "utils", "forms");
     await fs.mkdir(utilsDir, { recursive: true });
 
-    // Nombre del archivo
     const jsonFilename = filename ? `${filename}.json` : `form_${id}.json`;
     const jsonPath = path.join(utilsDir, jsonFilename);
 
-    // Estructura del JSON a guardar
     const dataToSave = {
       id,
       timestamp: new Date().toISOString(),
@@ -76,7 +74,6 @@ export async function PUT(
       sheets,
     };
 
-    // Escribir archivo JSON
     await fs.writeFile(jsonPath, JSON.stringify(dataToSave, null, 2), "utf8");
 
     return NextResponse.json({
@@ -104,14 +101,57 @@ export async function POST(
   );
 }
 
-// DELETE - Opcional: eliminar formulario
+// 👇 DELETE - Eliminar formulario
 export async function DELETE(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  return NextResponse.json(
-    { error: "Método DELETE no implementado aún." },
-    { status: 501 }
-  );
-}
+  try {
+    console.log("🔍 DELETE - Params recibidos:", params); // 👈 DEBUG
+    
+    const id = params?.id?.toString();
 
+    if (!id) {
+      console.error("❌ DELETE - No hay ID"); // 👈 DEBUG
+      return NextResponse.json(
+        { ok: false, message: "ID del formulario es requerido" },
+        { status: 400 }
+      );
+    }
+
+    console.log("🔍 DELETE - Buscando formulario con ID:", id); // 👈 DEBUG
+
+    // Verificar si el formulario existe en la base de datos
+    const form = await formRepository.findById(id);
+
+    console.log("📦 DELETE - Formulario encontrado:", form ? "SÍ" : "NO"); // 👈 DEBUG
+
+    if (!form) {
+      return NextResponse.json(
+        { ok: false, message: "Formulario no encontrado" },
+        { status: 404 }
+      );
+    }
+
+    console.log("🗑️ DELETE - Eliminando formulario..."); // 👈 DEBUG
+
+    // Eliminar el formulario de la base de datos
+    await formRepository.delete(id);
+
+    console.log("✅ DELETE - Formulario eliminado exitosamente"); // 👈 DEBUG
+
+    return NextResponse.json(
+      { ok: true, message: "Formulario eliminado exitosamente" },
+      { status: 200 }
+    );
+  } catch (error: any) {
+    console.error("❌ DELETE - Error completo:", error); // 👈 DEBUG
+    console.error("❌ DELETE - Error message:", error.message); // 👈 DEBUG
+    console.error("❌ DELETE - Error stack:", error.stack); // 👈 DEBUG
+    
+    return NextResponse.json(
+      { ok: false, message: error.message || "Error al eliminar el formulario" },
+      { status: 500 }
+    );
+  }
+}

@@ -3,6 +3,7 @@ import type { Patient, CreatePatientData } from "../entities/Patient"
 export interface PatientRepository {
   findAll(): Promise<Patient[]>;
   findById(id: string): Promise<Patient | null>;
+  findByUserId(userId: string): Promise<Patient | null>; // ✅ AGREGAR ESTA LÍNEA
   findByCedula(cedula: string): Promise<Patient | null>;
   findByCedulaWithFormStats(
     cedula: string,

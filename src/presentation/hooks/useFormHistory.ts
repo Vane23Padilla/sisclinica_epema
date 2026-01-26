@@ -33,6 +33,7 @@ interface UseFormHistoryReturn {
     patientId: string,
     formCode?: string
   ) => Promise<boolean>;
+  deleteForm: (formId: string) => Promise<{ ok: boolean; message: string }>;
 }
 
 export const useFormHistory = (): UseFormHistoryReturn => {
@@ -49,8 +50,6 @@ export const useFormHistory = (): UseFormHistoryReturn => {
       formType: string = "all",
       formCode: string = "all"
     ) => {
-      const requestKey = `${doctorId}-${patientId}-${formCode}-${formType}`;
-
       if (loadingRef.current) return false;
 
       setLoading(true);
@@ -62,9 +61,9 @@ export const useFormHistory = (): UseFormHistoryReturn => {
         if (formCode && formCode !== "all") {
           params.append("codigo", formCode);
         }
-         if (formType && formType !== "all") {
-           params.append("tipo", formType);
-         }
+        if (formType && formType !== "all") {
+          params.append("tipo", formType);
+        }
 
         const { ok, data, error } = await makeRequest<{
           history: FormHistory[];
@@ -87,7 +86,53 @@ export const useFormHistory = (): UseFormHistoryReturn => {
         loadingRef.current = false;
       }
     },
-    [makeRequest, loading]
+    [makeRequest]
+  );
+
+  const deleteForm = useCallback(
+    async (formId: string): Promise<{ ok: boolean; message: string }> => {
+      if (loadingRef.current) {
+        return { ok: false, message: "Ya hay una operación en curso" };
+      }
+
+      setLoading(true);
+      loadingRef.current = true;
+      setError(null);
+
+      try {
+        console.log("🗑️ Intentando eliminar formulario:", formId);
+
+        // Usar makeRequest que ya tiene la autenticación
+        const { ok, data, error } = await makeRequest<{
+          ok: boolean;
+          message: string;
+        }>(`/api/forms/${formId}`, {
+          method: "DELETE",
+        });
+
+        console.log("📡 Response:", { ok, data, error });
+
+        if (ok && data?.ok) {
+          // Actualizar la lista local eliminando el formulario
+          setHistory((prevHistory) => prevHistory.filter((form) => form.id !== formId));
+          return { ok: true, message: data.message || "Formulario eliminado exitosamente" };
+        } else {
+          const errorMessage = error || data?.message || "Error al eliminar el formulario";
+          console.error("❌ Error al eliminar:", errorMessage);
+          setError(errorMessage);
+          return { ok: false, message: errorMessage };
+        }
+      } catch (err: any) {
+        const errorMessage = err.message || "Error al eliminar el formulario";
+        console.error("❌ Error catch:", err);
+        setError(errorMessage);
+        return { ok: false, message: errorMessage };
+      } finally {
+        setLoading(false);
+        loadingRef.current = false;
+      }
+    },
+    [makeRequest]
   );
 
   return {
@@ -95,5 +140,6 @@ export const useFormHistory = (): UseFormHistoryReturn => {
     loading,
     error,
     loadFormHistory,
+    deleteForm,
   };
 };

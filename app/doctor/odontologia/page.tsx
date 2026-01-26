@@ -57,6 +57,9 @@ import {
   ChartColumnBig,
   ChartPie,
   Smile,
+  Trash2, // 👈 AGREGAR
+  AlertTriangle, // 👈 AGREGAR
+  Loader2,
 } from "lucide-react";
 import {
   PieChart,
@@ -72,6 +75,7 @@ import {
   Legend,
 } from "recharts";
 import Link from "next/link";
+import Image from "next/image";
 import { useAuth } from "@/src/presentation/hooks/useAuth";
 import { useMspForms } from "@/src/presentation/hooks/useMspForms";
 import { usePatients } from "@/src/presentation/hooks/usePatients";
@@ -106,6 +110,10 @@ export default function OdontologiaDashboard() {
   const [isLoadingAlerts, setIsLoadingAlerts] = useState(false);
   const [activeTab, setActiveTab] = useState("patients");
   const [patientForms, setPatientForms] = useState<any>([]);
+  const [deleteFormConfirmOpen, setDeleteFormConfirmOpen] = useState(false); // 👈 AGREGAR
+  const [formToDelete, setFormToDelete] = useState<any>(null); // 👈 AGREGAR
+  const [isEditingForm, setIsEditingForm] = useState(false); // 👈 AGREGAR
+  const [editingFormId, setEditingFormId] = useState<string | null>(null); // 👈 AGREGAR
 
   const COLORS = ["#007bff", "#00c2c7", "#ffc107", "#ff6b6b", "#6f42c1"];
 
@@ -210,35 +218,64 @@ export default function OdontologiaDashboard() {
   };
 
   const completarFormularioMSP = (
-    codigoFormulario: string,
-    nombreFormulario: string,
-    cedulaPaciente: string,
-    tipoFormulario: string
-  ) => {
-    try {
-      cedulaSchema.parse(cedulaPaciente);
-    } catch (error: any) {
-      if (error instanceof ZodError) {
-        error.errors.forEach((error) => {
-          toast.error(error.message);
-        });
-      } else {
+  codigoFormulario: string,
+  nombreFormulario: string,
+  cedulaPaciente: string,
+  tipoFormulario: string,
+) => {
+  // Validar cédula
+  try {
+    cedulaSchema.parse(cedulaPaciente);
+  } catch (error: any) {
+    if (error instanceof ZodError) {
+      error.errors.forEach((error) => {
         toast.error(error.message);
-      }
-      return;
+      });
+    } else {
+      toast.error(error.message);
     }
-    const paciente = patients.find((p) => p.cedula === cedulaPaciente);
-    loadPatientByCedula(cedulaPaciente);
-    router.push(
-      `/doctor/odontologia/forms/${codigoFormulario}?cedula=${cedulaPaciente}`
-    );
-  };
+    return;
+  }
+
+  // Buscar paciente en el estado local
+  const paciente = patients.find((p) => p.cedula === cedulaPaciente);
+
+  if (!paciente) {
+    toast.error("Paciente no encontrado en el sistema");
+    return;
+  }
+
+  // Guardar datos en sessionStorage
+  sessionStorage.setItem("patientData", JSON.stringify({
+    id: paciente.id,
+    cedula: paciente.cedula,
+    nombres: paciente.nombres,
+    apellidos: paciente.apellidos,
+    edad: paciente.edad,
+    genero: paciente.genero,
+    fechaNacimiento: paciente.fechaNacimiento,
+    direccion: paciente.direccion || "",
+    telefono: paciente.telefono || "",
+    email: paciente.email || "",
+    tipoPaciente: paciente.tipoPaciente,
+  }));
+
+  sessionStorage.setItem("action", "create");
+  sessionStorage.setItem("cedula", cedulaPaciente);
+
+  // Navegar al formulario
+  const route = codigoFormulario === "MSP-RECETA"
+    ? `/doctor/odontologia/forms/${codigoFormulario}-ODO?cedula=${cedulaPaciente}`
+    : `/doctor/odontologia/forms/${codigoFormulario}?cedula=${cedulaPaciente}`;
+
+  router.push(route);
+};
 
   const filteredPatients = patients.filter(
     (patient) =>
       patient.nombres.toLowerCase().includes(searchTerm.toLowerCase()) ||
       patient.apellidos.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      patient.cedula.includes(searchTerm)
+      patient.cedula.includes(searchTerm),
   );
 
   const handleSaveEdit = (id: string, patiendData: any) => {
@@ -299,7 +336,11 @@ export default function OdontologiaDashboard() {
     });
   };
 
-  const { history: formHistory, loadFormHistory } = useFormHistory();
+  const {
+    history: formHistory,
+    loadFormHistory,
+    deleteForm,
+  } = useFormHistory(); // 👈 AGREGAR deleteForm
 
   const handleGetPatientForms = async (patientId: string) => {
     setLoadingForms(true);
@@ -347,12 +388,45 @@ export default function OdontologiaDashboard() {
     sessionStorage.setItem("idForm", formulario.id);
     sessionStorage.setItem("cedula", cedula);
     sessionStorage.setItem("action", "edit");
+     sessionStorage.setItem("patientId", formulario.patientId); // 👈 NUEVO
+     
     router.push(
       `/doctor/odontologia/forms/${formulario.formCode}${
         formulario.formCode === "MSP-RECETA" ? "-ODO" : ""
-      }?${formulario.id}`
+      }?${formulario.id}`,
     );
   };
+
+  // 👇 AGREGAR ESTA FUNCIÓN NUEVA
+  const handleDeleteForm = async () => {
+    if (!formToDelete) return;
+
+    const { ok, message } = await deleteForm(formToDelete.id);
+
+    if (ok) {
+      toast.success(message);
+      setDeleteFormConfirmOpen(false);
+      setFormToDelete(null);
+      // Recargar el historial del paciente actual
+      if (selectedPatient) {
+        await handleGetPatientForms(selectedPatient.id);
+      }
+    } else {
+      toast.error(message);
+    }
+  };
+
+  const FullscreenLoadingOverlay = ({ message }: { message: string }) => (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-white/70 backdrop-blur-sm">
+      <div className="flex flex-col items-center gap-3 px-6 py-5 rounded-2xl border border-medical-gray-200 bg-white shadow-medical">
+        <Loader2 className="w-8 h-8 animate-spin text-medical-blue" />
+        <p className="text-sm text-medical-gray-700 font-medium">{message}</p>
+        <p className="text-xs text-medical-gray-500">
+          No cierres esta ventana, estamos preparando tu formulario…
+        </p>
+      </div>
+    </div>
+  );
 
   const NewPatientModal = () => {
     const [formData, setFormData] = useState({
@@ -451,8 +525,8 @@ export default function OdontologiaDashboard() {
                     {patientForms
                       .filter((formulario) =>
                         ["MSP-014", "MSP-RECETA-ODO", "RadX"].includes(
-                          formulario.formCode
-                        )
+                          formulario.formCode,
+                        ),
                       )
                       .map((formulario, index) => {
                         const fecha = new Date(formulario.completionDate);
@@ -463,21 +537,20 @@ export default function OdontologiaDashboard() {
                           {
                             hour: "2-digit",
                             minute: "2-digit",
-                          }
+                          },
                         );
 
                         // Fecha y hora de última modificación (actualizada)
-                        const fechaModificacion = formulario.lastModified 
+                        const fechaModificacion = formulario.lastModified
                           ? new Date(formulario.lastModified)
                           : new Date(); // Si no existe, usar fecha actual
-                        const fechaUltimaModificacion = fechaModificacion.toLocaleDateString("es-ES");
-                        const horaUltimaModificacion = fechaModificacion.toLocaleTimeString(
-                          "es-ES",
-                          {
+                        const fechaUltimaModificacion =
+                          fechaModificacion.toLocaleDateString("es-ES");
+                        const horaUltimaModificacion =
+                          fechaModificacion.toLocaleTimeString("es-ES", {
                             hour: "2-digit",
                             minute: "2-digit",
-                          }
-                        );
+                          });
 
                         return (
                           <Card
@@ -504,9 +577,9 @@ export default function OdontologiaDashboard() {
                                         formulario.formType === "general"
                                           ? "bg-medical-green text-white"
                                           : formulario.formType ===
-                                            "ocupacional"
-                                          ? "bg-medical-blue text-white"
-                                          : "bg-medical-red text-white"
+                                              "ocupacional"
+                                            ? "bg-medical-blue text-white"
+                                            : "bg-medical-red text-white"
                                       }
                                     >
                                       {formulario.formType
@@ -529,30 +602,77 @@ export default function OdontologiaDashboard() {
                                       <span className="font-medium text-medical-green-dark">
                                         Última modificación:
                                       </span>{" "}
-                                      {fechaUltimaModificacion} - {horaUltimaModificacion}
+                                      {fechaUltimaModificacion} -{" "}
+                                      {horaUltimaModificacion}
                                     </div>
+
                                     <div className="col-span-2 p-2 bg-medical-celeste-light/20 rounded">
                                       <span className="font-medium text-medical-blue">
                                         Médico:
                                       </span>{" "}
                                       {formulario.doctorName}
                                     </div>
+
+                                    {/* Motivo de Consulta y Diagnóstico - Solo para formularios NO ocupacionales */}
+                                    {(() => {
+                                      const formulariosOcupacionalesOdonto = [
+                                        "RadX",
+                                        "MSP-RECETA-ODO",
+                                      ];
+                                      const esOcupacional =
+                                        formulariosOcupacionalesOdonto.includes(
+                                          formulario.formCode,
+                                        );
+
+                                      if (!esOcupacional) {
+                                        return <></>;
+                                      }
+                                      return null;
+                                    })()}
                                   </div>
 
                                   <div className="flex space-x-2">
+                                    {/* Botón Editar */}
                                     <Button
                                       size="sm"
                                       variant="outline"
                                       onClick={() =>
                                         handleGoToForm(
                                           formulario,
-                                          patient.cedula
+                                          patient.cedula,
                                         )
                                       }
-                                      className="border-medical-orange text-medical-orange hover:bg-medical-orange hover:text-white transition-all duration-300"
+                                      disabled={isEditingForm}
+                                      className={`border-medical-orange text-medical-orange hover:bg-medical-orange hover:text-white transition-all duration-300
+      ${isEditingForm && editingFormId === formulario.id ? "opacity-90" : ""}`}
                                     >
-                                      <Edit className="w-4 h-4 mr-1" />
-                                      Editar
+                                      {isEditingForm &&
+                                      editingFormId === formulario.id ? (
+                                        <>
+                                          <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                                          Abriendo…
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Edit className="w-4 h-4 mr-1" />
+                                          Editar
+                                        </>
+                                      )}
+                                    </Button>
+
+                                    {/* 👇 NUEVO: Botón Eliminar */}
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => {
+                                        setFormToDelete(formulario);
+                                        setDeleteFormConfirmOpen(true);
+                                      }}
+                                      disabled={isEditingForm}
+                                      className="border-medical-red text-medical-red hover:bg-medical-red hover:text-white transition-all duration-300"
+                                    >
+                                      <Trash2 className="w-4 h-4 mr-1" />
+                                      Eliminar
                                     </Button>
                                   </div>
                                 </div>
@@ -598,11 +718,15 @@ export default function OdontologiaDashboard() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-4">
             <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-medical-blue to-medical-celeste rounded-full flex items-center justify-center shadow-medical transform hover:scale-105 transition-transform duration-300">
-                <div className="relative">
-                  <Smile className="w-7 h-7 text-white" />
-                  <Heart className="w-3 h-3 text-medical-green absolute -top-1 -right-1 animate-pulse" />
-                </div>
+              <div className="flex items-center justify-center">
+                <Image
+                  src="/epema.png"
+                  alt="Logo EPEMA"
+                  width={48}
+                  height={48}
+                  className="object-contain"
+                  priority
+                />
               </div>
               <div>
                 <h1 className="text-2xl font-bold bg-gradient-to-r from-medical-blue to-medical-celeste bg-clip-text text-transparent">
@@ -617,7 +741,7 @@ export default function OdontologiaDashboard() {
               <Button
                 variant="outline"
                 size="sm"
-                className="border-medical-gray-300 text-medical-gray-700 hover:bg-medical-gray-100 hover:border-medical-blue transition-all duration-300 bg-transparent"
+                className="border-medical-gray-300 text-medical-gray-700"
                 onClick={async () => {
                   await logout();
                 }}
@@ -656,7 +780,7 @@ export default function OdontologiaDashboard() {
               className="flex items-center space-x-2 data-[state=active]:bg-medical-blue data-[state=active]:text-white transition-all duration-300"
             >
               <BarChart3 className="w-4 h-4" />
-              <span>Reportes</span>
+              <span>Dashboard</span>
             </TabsTrigger>
             <TabsTrigger
               value="profile"
@@ -783,40 +907,13 @@ export default function OdontologiaDashboard() {
                               </Button>
 
                               <Dialog
-                                onOpenChange={(open: any) =>
-                                  !open && setPatientForms([])
-                                }
-                              >{/* 
-                                <DialogTrigger asChild>
-                                  <Button
-                                    onClick={() =>
-                                      handleSelectedPatientAlerts(patient)
-                                    }
-                                    className="bg-medical-red hover:bg-medical-red-dark text-white shadow-medical transform hover:scale-105 transition-all duration-300"
-                                  >
-                                    <Bell className="w-4 h-4 mr-2" />
-                                    Alertas
-                                  </Button>
-                                </DialogTrigger>
-                                {selectedPatient && (
-                                  <ModalAlerts
-                                    isLoading={isLoadingAlerts}
-                                    handleCloseModalAlert={
-                                      handleCloseModalAlert
-                                    }
-                                    selectedPatient={selectedPatient}
-                                  />
-                                )}
-                              </Dialog>
-
-                              <Dialog
                                 onOpenChange={(open: any) => {
                                   if (!open) {
                                     setPatientForms([]);
                                     handleSelectedPatientNull();
                                   }
                                 }}
-                              >*/}
+                              >
                                 <DialogTrigger asChild>
                                   <Button
                                     onClick={() =>
@@ -890,14 +987,14 @@ export default function OdontologiaDashboard() {
                             >
                               {mspForms &&
                                 mspForms.find(
-                                  (form) => form.tipo === "odontologia"
+                                  (form) => form.tipo === "odontologia",
                                 )?.codigo}
                             </Badge>
                           </div>
                           <h3 className="font-medium mb-2 text-medical-gray-800">
                             {mspForms &&
                               mspForms.find(
-                                (form) => form.tipo === "odontologia"
+                                (form) => form.tipo === "odontologia",
                               )?.nombre}
                           </h3>
                           <div className="flex space-x-2">
@@ -917,7 +1014,7 @@ export default function OdontologiaDashboard() {
                                     Completar{" "}
                                     {mspForms &&
                                       mspForms.find(
-                                        (form) => form.tipo === "odontologia"
+                                        (form) => form.tipo === "odontologia",
                                       )?.nombre}
                                   </DialogTitle>
                                   <DialogDescription className="text-medical-gray-600">
@@ -938,7 +1035,7 @@ export default function OdontologiaDashboard() {
                                           e.target as HTMLInputElement;
                                         input.value = input.value.replace(
                                           /\D/g,
-                                          ""
+                                          "",
                                         );
                                       }}
                                       onChange={(e) =>
@@ -956,26 +1053,26 @@ export default function OdontologiaDashboard() {
                                           cedulaInput.length === 10
                                         ) {
                                           const paciente = patients.find(
-                                            (p) => p.cedula === cedulaInput
+                                            (p) => p.cedula === cedulaInput,
                                           );
                                           if (paciente) {
                                             completarFormularioMSP(
                                               mspForms.find(
                                                 (form) =>
-                                                  form.tipo === "odontologia"
+                                                  form.tipo === "odontologia",
                                               )?.codigo || "",
                                               mspForms.find(
                                                 (form) =>
-                                                  form.tipo === "odontologia"
+                                                  form.tipo === "odontologia",
                                               )?.nombre || "",
                                               cedulaInput,
-                                              "odontologia"
+                                              "odontologia",
                                             );
                                             setCedulaInput("");
                                             setIsOpen(false);
                                           } else {
                                             toast.error(
-                                              "Paciente no encontrado"
+                                              "Paciente no encontrado",
                                             );
                                           }
                                         }
@@ -1015,14 +1112,14 @@ export default function OdontologiaDashboard() {
                             >
                               {mspForms &&
                                 mspForms.find(
-                                  (form) => form.tipo === "radiografia"
+                                  (form) => form.tipo === "radiografia",
                                 )?.codigo}
                             </Badge>
                           </div>
                           <h3 className="font-medium mb-2 text-medical-gray-800">
                             {mspForms &&
                               mspForms.find(
-                                (form) => form.tipo === "radiografia"
+                                (form) => form.tipo === "radiografia",
                               )?.nombre}
                           </h3>
                           <div className="flex space-x-2">
@@ -1042,7 +1139,7 @@ export default function OdontologiaDashboard() {
                                     Completar{" "}
                                     {mspForms &&
                                       mspForms.find(
-                                        (form) => form.tipo === "radiografia"
+                                        (form) => form.tipo === "radiografia",
                                       )?.nombre}
                                   </DialogTitle>
                                   <DialogDescription className="text-medical-gray-600">
@@ -1073,30 +1170,30 @@ export default function OdontologiaDashboard() {
                                           cedulaInput.length === 10
                                         ) {
                                           const paciente = patients.find(
-                                            (p) => p.cedula === cedulaInput
+                                            (p) => p.cedula === cedulaInput,
                                           );
                                           if (paciente) {
                                             completarFormularioMSP(
                                               (mspForms &&
                                                 mspForms.find(
                                                   (form) =>
-                                                    form.tipo === "radiografia"
+                                                    form.tipo === "radiografia",
                                                 )?.codigo) ||
                                                 "",
                                               (mspForms &&
                                                 mspForms.find(
                                                   (form) =>
-                                                    form.tipo === "radiografia"
+                                                    form.tipo === "radiografia",
                                                 )?.nombre) ||
                                                 "",
                                               cedulaInput,
-                                              "radiografia"
+                                              "radiografia",
                                             );
                                             setCedulaInput("");
                                             setIsOpen(false);
                                           } else {
                                             toast.error(
-                                              "Paciente no encontrado"
+                                              "Paciente no encontrado",
                                             );
                                           }
                                         }
@@ -1139,7 +1236,7 @@ export default function OdontologiaDashboard() {
                                 mspForms.find(
                                   (form) =>
                                     form.tipo === "receta" &&
-                                    form.especialidad === "Odontología"
+                                    form.especialidad === "Odontología",
                                 )?.codigo}
                             </Badge>
                           </div>
@@ -1148,7 +1245,7 @@ export default function OdontologiaDashboard() {
                               mspForms.find(
                                 (form) =>
                                   form.tipo === "receta" &&
-                                  form.especialidad === "Odontología"
+                                  form.especialidad === "Odontología",
                               )?.nombre}
                           </h3>
                           <div className="flex space-x-2">
@@ -1170,7 +1267,7 @@ export default function OdontologiaDashboard() {
                                       mspForms.find(
                                         (form) =>
                                           form.tipo === "receta" &&
-                                          form.especialidad === "Odontología"
+                                          form.especialidad === "Odontología",
                                       )?.nombre}
                                   </DialogTitle>
                                   <DialogDescription className="text-medical-gray-600">
@@ -1201,7 +1298,7 @@ export default function OdontologiaDashboard() {
                                           cedulaInput.length === 10
                                         ) {
                                           const paciente = patients.find(
-                                            (p) => p.cedula === cedulaInput
+                                            (p) => p.cedula === cedulaInput,
                                           );
                                           if (paciente) {
                                             completarFormularioMSP(
@@ -1210,7 +1307,7 @@ export default function OdontologiaDashboard() {
                                                   (form) =>
                                                     form.tipo === "receta" &&
                                                     form.especialidad ===
-                                                      "Odontología"
+                                                      "Odontología",
                                                 )?.codigo) ||
                                                 "",
                                               (mspForms &&
@@ -1218,17 +1315,17 @@ export default function OdontologiaDashboard() {
                                                   (form) =>
                                                     form.tipo === "receta" &&
                                                     form.especialidad ===
-                                                      "Odontología"
+                                                      "Odontología",
                                                 )?.nombre) ||
                                                 "",
                                               cedulaInput,
-                                              "receta"
+                                              "receta",
                                             );
                                             setCedulaInput("");
                                             setIsOpen(false);
                                           } else {
                                             toast.error(
-                                              "Paciente no encontrado"
+                                              "Paciente no encontrado",
                                             );
                                           }
                                         }
@@ -1335,8 +1432,6 @@ export default function OdontologiaDashboard() {
               </div>
 
               <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6 mt-8">
-                
-
                 <Card className="border-medical-gray-200 shadow-medical bg-white/90 backdrop-blur-md rounded-2xl hover:shadow-medical-lg transition-all duration-300 transform hover:scale-[1.02]">
                   <CardHeader className="pb-4 border-b border-medical-gray-100 bg-gradient-to-r from-medical-green-light/10 to-medical-blue-light/10 rounded-t-2xl">
                     <CardTitle className="text-lg text-medical-green-dark flex items-center gap-2">
@@ -1363,7 +1458,7 @@ export default function OdontologiaDashboard() {
                               {form.casos} {form.casos === 1 ? "caso" : "casos"}
                             </div>
                           </div>
-                        )
+                        ),
                       )
                     ) : (
                       <p className="text-medical-gray-500 text-sm italic text-center">
@@ -1498,7 +1593,7 @@ export default function OdontologiaDashboard() {
                               return (
                                 <Cell key={index} fill={`url(#${fillId})`} />
                               );
-                            }
+                            },
                           )}
                         </Bar>
                       </BarChart>
@@ -1540,7 +1635,7 @@ export default function OdontologiaDashboard() {
                                     stopOpacity={0.25}
                                   />
                                 </linearGradient>
-                              )
+                              ),
                             )}
                           </defs>
 
@@ -1567,7 +1662,7 @@ export default function OdontologiaDashboard() {
                                   stroke="#fff"
                                   strokeWidth={1.5}
                                 />
-                              )
+                              ),
                             )}
 
                             {/* 🔹 Texto en el centro con total */}
@@ -1583,7 +1678,7 @@ export default function OdontologiaDashboard() {
                                 const total =
                                   statisticsByType?.pacientesPorEdad?.reduce(
                                     (acc, cur) => acc + cur.casos,
-                                    0
+                                    0,
                                   );
                                 const { cx, cy } = viewBox;
                                 return (
@@ -1621,7 +1716,7 @@ export default function OdontologiaDashboard() {
                               const total =
                                 statisticsByType?.pacientesPorEdad?.reduce(
                                   (acc, cur) => acc + cur.casos,
-                                  0
+                                  0,
                                 );
                               const porcentaje = total
                                 ? ((value / total) * 100).toFixed(1)
@@ -1743,6 +1838,84 @@ export default function OdontologiaDashboard() {
         isLoadingPatients={isLoadingPatients}
         handleCloseModal={handleCloseModal}
       />
+
+      {/* 👇 AGREGAR ESTE MODAL NUEVO */}
+      <Dialog
+        open={deleteFormConfirmOpen}
+        onOpenChange={setDeleteFormConfirmOpen}
+      >
+        <DialogContent className="bg-white border-0 shadow-medical-lg">
+          <DialogHeader>
+            <DialogTitle className="text-medical-red flex items-center space-x-2">
+              <AlertTriangle className="w-5 h-5" />
+              <span>Confirmar Eliminación de Formulario</span>
+            </DialogTitle>
+            <DialogDescription className="text-medical-gray-600">
+              ¿Está seguro que desea eliminar el formulario{" "}
+              <span className="font-semibold text-medical-gray-800">
+                {formToDelete?.formName}
+              </span>
+              ?
+              <br />
+              <div className="mt-3 p-3 bg-medical-blue-light/20 rounded-lg space-y-1">
+                <p className="text-sm">
+                  <span className="font-medium text-medical-blue">Código:</span>{" "}
+                  {formToDelete?.formCode}
+                </p>
+                <p className="text-sm">
+                  <span className="font-medium text-medical-blue">Fecha:</span>{" "}
+                  {formToDelete?.completionDate &&
+                    new Date(formToDelete.completionDate).toLocaleDateString(
+                      "es-ES",
+                    )}
+                </p>
+                <p className="text-sm">
+                  <span className="font-medium text-medical-blue">Médico:</span>{" "}
+                  {formToDelete?.doctorName}
+                </p>
+              </div>
+              <span className="text-medical-red font-medium mt-3 block">
+                ⚠️ Esta acción no se puede deshacer. El formulario será
+                eliminado permanentemente.
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex space-x-2 pt-4">
+            <Button
+              onClick={handleDeleteForm}
+              disabled={loadingForms}
+              className="flex-1 bg-medical-red hover:bg-medical-red-dark text-white shadow-medical"
+            >
+              {loadingForms ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Eliminando...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Sí, Eliminar Formulario
+                </>
+              )}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setDeleteFormConfirmOpen(false);
+                setFormToDelete(null);
+              }}
+              disabled={loadingForms}
+              className="flex-1 border-medical-gray-300 text-medical-gray-700 hover:bg-medical-gray-100"
+            >
+              Cancelar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {isEditingForm && (
+        <FullscreenLoadingOverlay message="Abriendo formulario…" />
+      )}
 
       <Toaster richColors position="top-right" />
       {/* <NewPatientModal /> */}

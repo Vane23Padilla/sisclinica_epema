@@ -2,7 +2,7 @@
 
 import type React from "react";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Card,
@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
+import Image from "next/image";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -77,6 +78,26 @@ export default function LoginPage() {
   const [loginError, setLoginError] = useState("");
   const [registerError, setRegisterError] = useState("");
   const [registerSuccess, setRegisterSuccess] = useState("");
+
+  // ✅ AUTO-LIMPIAR ERROR DE LOGIN DESPUÉS DE 7 SEGUNDOS
+  useEffect(() => {
+    if (loginError) {
+      const timer = setTimeout(() => {
+        setLoginError("");
+      }, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [loginError]);
+
+  // ✅ AUTO-LIMPIAR ERROR DE REGISTRO DESPUÉS DE 7 SEGUNDOS
+  useEffect(() => {
+    if (registerError) {
+      const timer = setTimeout(() => {
+        setRegisterError("");
+      }, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [registerError]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,9 +142,9 @@ export default function LoginPage() {
   const handleSendCode = async () => {
     const response = await sendCode(recoveryEmail);
     if (response.ok) {
-      toast.success("Código enviado correctamente.");
+      toast.success("Código enviado correctamente.", { duration: 5000 });
     } else {
-      toast.error(response.error || "Error al enviar el código.");
+      toast.error(response.error || "Error al enviar el código.", { duration: 5000 });
     }
   };
 
@@ -135,9 +156,9 @@ export default function LoginPage() {
     );
 
     if (response.ok) {
-      toast.success("Contraseña reestablecida con éxito.");
+      toast.success("Contraseña reestablecida con éxito.", { duration: 5000 });
     } else {
-      toast.error(response.error || "Error al reestablecercontraseña");
+      toast.error(response.error || "Error al reestablecer contraseña", { duration: 5000 });
     }
 
     setRecoveryEmail("");
@@ -149,32 +170,32 @@ export default function LoginPage() {
 
   const handleContinue = () => {
     if (recoveryPassword !== recoveryPasswordAgain) {
-      toast.error("Las contraseñas no coinciden.");
+      toast.error("Las contraseñas no coinciden.", { duration: 5000 });
       return;
     }
 
     if (recoveryPassword.length < 8) {
-      toast.error("La contraseña debe tener al menos 8 caracteres.");
+      toast.error("La contraseña debe tener al menos 8 caracteres.", { duration: 5000 });
       return;
     }
 
     if (!/[A-Z]/.test(recoveryPassword)) {
-      toast.error("La contraseña debe contener al menos una letra mayúscula.");
+      toast.error("La contraseña debe contener al menos una letra mayúscula.", { duration: 5000 });
       return;
     }
 
     if (!/[a-z]/.test(recoveryPassword)) {
-      toast.error("La contraseña debe contener al menos una letra minúscula.");
+      toast.error("La contraseña debe contener al menos una letra minúscula.", { duration: 5000 });
       return;
     }
 
     if (!/[0-9]/.test(recoveryPassword)) {
-      toast.error("La contraseña debe contener al menos un número.");
+      toast.error("La contraseña debe contener al menos un número.", { duration: 5000 });
       return;
     }
 
     if (!/[!@#$%^&*(),.?":{}|<>]/.test(recoveryPassword)) {
-      toast.error("La contraseña debe contener al menos un carácter especial.");
+      toast.error("La contraseña debe contener al menos un carácter especial.", { duration: 5000 });
       return;
     }
 
@@ -188,14 +209,18 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         {/* Header con icono del sistema */}
         <div className="text-center mb-8">
-          <div className="w-20 h-20 bg-gradient-to-br from-medical-blue to-medical-celeste rounded-full flex items-center justify-center mx-auto mb-4 shadow-medical transform hover:scale-105 transition-transform duration-300">
-            <div className="relative">
-              <Stethoscope className="w-10 h-10 text-white" />
-              <Heart className="w-4 h-4 text-medical-green absolute -top-1 -right-1 animate-pulse" />
-            </div>
+          <div className="flex items-center justify-center mx-auto mb-4">
+            <Image
+              src="/epema.png"
+              alt="Logo EPEMA"
+              width={160}
+              height={160}
+              className="object-contain"
+              priority
+            />
           </div>
           <h1 className="text-3xl font-bold bg-gradient-to-r from-medical-blue to-medical-celeste bg-clip-text text-transparent">
-            Sistema Clínico EPEMA
+            Sistema Clínico EP-EMA
           </h1>
           <p className="text-medical-gray-600 mt-2">Gestión Médica Integral</p>
         </div>
@@ -541,7 +566,7 @@ export default function LoginPage() {
 
         <div className="text-center mt-6">
           <p className="text-xs text-medical-gray-500">
-            Sistema Clínico EPEMA v1.0 - Gestión Médica Integral
+            Sistema Clínico EP-EMA v1.0 - Gestión Médica Integral
           </p>
         </div>
       </div>
@@ -596,7 +621,7 @@ export default function LoginPage() {
                   !recoveryEmail.includes("@") ||
                   !recoveryEmail.includes(".")
                 ) {
-                  toast.error("Por favor ingresa un correo válido.");
+                  toast.error("Por favor ingresa un correo válido.", { duration: 5000 });
                   return;
                 }
 

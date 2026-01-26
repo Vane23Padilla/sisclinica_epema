@@ -21,6 +21,7 @@ import { useAuth } from "@/src/presentation/hooks/useAuth";
 import { useCompleteForms } from "@/src/presentation/hooks/useCompleteForms";
 import { Toaster } from "@/components/ui/sonner";
 import { useRouter as Rout } from "next/navigation";
+import { ICD10OdontologyDiagnosisRow } from "@/components/ICD10OdontologyDiagnosisRow";
 
 const MEDICAL_RECORD_ID = "1";
 const MSP_ODONTO_FORM_ID = "e8609e16-7edf-11f0-ba51-ca28c7cd5b59";
@@ -202,6 +203,168 @@ const MARKS = {
   },
 };
 
+// ============ AGREGAR ESTAS FUNCIONES DESPUÉS DE LAS CONSTANTES CELL (línea ~200) ============
+
+// ============ FUNCIONES DE ANÁLISIS DE SIGNOS VITALES ============
+
+// Función para analizar tensión arterial
+const analizarTensionArterial = (ta: string) => {
+  if (!ta) return null;
+  const match = ta.match(/(\d+)\/(\d+)/);
+  if (!match) return null;
+
+  const sistolica = parseInt(match[1]);
+  const diastolica = parseInt(match[2]);
+
+  if (sistolica >= 180 || diastolica >= 120) {
+    return { nivel: "crítico", texto: "Crisis hipertensiva", color: "red" };
+  } else if (sistolica >= 140 || diastolica >= 90) {
+    return { nivel: "alto", texto: "Hipertensión arterial", color: "orange" };
+  } else if (sistolica >= 130 || diastolica >= 80) {
+    return {
+      nivel: "elevado",
+      texto: "Presión arterial elevada",
+      color: "yellow",
+    };
+  } else if (sistolica < 90 || diastolica < 60) {
+    return { nivel: "bajo", texto: "Hipotensión arterial", color: "blue" };
+  }
+  return null;
+};
+
+// Función para analizar frecuencia cardíaca
+const analizarFrecuenciaCardiaca = (fc: string, edad: string) => {
+  if (!fc) return null;
+  const valor = parseInt(fc);
+  if (isNaN(valor)) return null;
+
+  const edadNum = parseInt(edad) || 30;
+
+  if (edadNum >= 18) {
+    if (valor > 120) {
+      return { nivel: "crítico", texto: "Taquicardia severa", color: "red" };
+    } else if (valor > 100) {
+      return { nivel: "alto", texto: "Taquicardia", color: "orange" };
+    } else if (valor < 50) {
+      return { nivel: "crítico", texto: "Bradicardia severa", color: "red" };
+    } else if (valor < 60) {
+      return { nivel: "bajo", texto: "Bradicardia", color: "blue" };
+    }
+  }
+
+  return null;
+};
+
+// Función para analizar frecuencia respiratoria
+const analizarFrecuenciaRespiratoria = (fr: string, edad: string) => {
+  if (!fr) return null;
+  const valor = parseInt(fr);
+  if (isNaN(valor)) return null;
+
+  const edadNum = parseInt(edad) || 30;
+
+  if (edadNum >= 18) {
+    if (valor > 24) {
+      return { nivel: "crítico", texto: "Taquipnea severa", color: "red" };
+    } else if (valor > 20) {
+      return { nivel: "alto", texto: "Taquipnea", color: "orange" };
+    } else if (valor < 10) {
+      return { nivel: "crítico", texto: "Bradipnea severa", color: "red" };
+    } else if (valor < 12) {
+      return { nivel: "bajo", texto: "Bradipnea", color: "blue" };
+    }
+  }
+
+  return null;
+};
+
+// Función para analizar temperatura
+const analizarTemperatura = (temp: string, tipo: "bucal" | "axilar") => {
+  if (!temp) return null;
+  const valor = parseFloat(temp);
+  if (isNaN(valor)) return null;
+
+  if (valor >= 39) {
+    return { nivel: "crítico", texto: "Fiebre alta", color: "red" };
+  } else if (valor >= 38) {
+    return { nivel: "alto", texto: "Fiebre", color: "red" };
+  } else if (valor >= 37.5) {
+    return { nivel: "elevado", texto: "Febrícula", color: "orange" };
+  } else if (valor < 35) {
+    return { nivel: "crítico", texto: "Hipotermia", color: "blue" };
+  } else if (valor < 36) {
+    return { nivel: "bajo", texto: "Temperatura baja", color: "blue" };
+  }
+
+  return null;
+};
+
+// Función para calcular y analizar IMC
+const calcularYAnalizarIMC = (peso: string, talla: string) => {
+  if (!peso || !talla) return null;
+
+  const pesoNum = parseFloat(peso);
+  const tallaNum = parseFloat(talla) / 100;
+
+  if (pesoNum <= 0 || tallaNum <= 0 || isNaN(pesoNum) || isNaN(tallaNum))
+    return null;
+
+  const imc = pesoNum / (tallaNum * tallaNum);
+
+  if (imc < 16) {
+    return {
+      valor: imc.toFixed(1),
+      nivel: "anormal",
+      texto: "Delgadez severa",
+      color: "red",
+    };
+  } else if (imc < 18.5) {
+    return {
+      valor: imc.toFixed(1),
+      nivel: "anormal",
+      texto: "Bajo peso",
+      color: "blue",
+    };
+  } else if (imc < 25) {
+    return null; // Peso normal
+  } else if (imc < 27) {
+    return {
+      valor: imc.toFixed(1),
+      nivel: "anormal",
+      texto: "Sobrepeso leve",
+      color: "yellow",
+    };
+  } else if (imc < 30) {
+    return {
+      valor: imc.toFixed(1),
+      nivel: "anormal",
+      texto: "Sobrepeso",
+      color: "orange",
+    };
+  } else if (imc < 35) {
+    return {
+      valor: imc.toFixed(1),
+      nivel: "anormal",
+      texto: "Obesidad grado I",
+      color: "orange",
+    };
+  } else if (imc < 40) {
+    return {
+      valor: imc.toFixed(1),
+      nivel: "anormal",
+      texto: "Obesidad grado II",
+      color: "red",
+    };
+  } else {
+    return {
+      valor: imc.toFixed(1),
+      nivel: "anormal",
+      texto: "Obesidad grado III",
+      color: "red",
+    };
+  }
+};
+
 type OdontoSymbol =
   | "CARIES"
   | "RESTAURACION"
@@ -356,7 +519,7 @@ function getToothRow(toothNumber: number): number[] {
 
 async function renderOdontogramaPNG(
   baseUrl: string,
-  marks: OdontoMark[]
+  marks: OdontoMark[],
 ): Promise<ArrayBuffer> {
   const img = await loadImage(baseUrl);
 
@@ -490,13 +653,13 @@ async function renderOdontogramaPNG(
       // Buscar a qué rango pertenece este diente
       const matchingRange = protesisRemovRanges.find(
         (range) =>
-          range.layer === m.layer && range.teeth.includes(m.toothNumber)
+          range.layer === m.layer && range.teeth.includes(m.toothNumber),
       );
 
       if (!matchingRange) continue;
 
       const rangeKey = `${matchingRange.layer}-${matchingRange.teeth.join(
-        ","
+        ",",
       )}`;
 
       // Solo dibujar si es el primer diente del rango y no se ha dibujado antes
@@ -716,7 +879,7 @@ async function renderOdontogramaPNG(
               toothH * 0.15,
               0,
               0,
-              Math.PI * 2
+              Math.PI * 2,
             );
             ctx.fill();
             break;
@@ -729,7 +892,7 @@ async function renderOdontogramaPNG(
               toothH * 0.15,
               0,
               0,
-              Math.PI * 2
+              Math.PI * 2,
             );
             ctx.fill();
             break;
@@ -742,7 +905,7 @@ async function renderOdontogramaPNG(
               toothH * 0.3,
               0,
               0,
-              Math.PI * 2
+              Math.PI * 2,
             );
             ctx.fill();
             break;
@@ -755,7 +918,7 @@ async function renderOdontogramaPNG(
               toothH * 0.3,
               0,
               0,
-              Math.PI * 2
+              Math.PI * 2,
             );
             ctx.fill();
             break;
@@ -764,7 +927,7 @@ async function renderOdontogramaPNG(
               toothX + toothW * 0.35,
               toothY + toothH * 0.3,
               toothW * 0.3,
-              toothH * 0.3
+              toothH * 0.3,
             );
             break;
         }
@@ -776,11 +939,11 @@ async function renderOdontogramaPNG(
             ctx.lineTo(toothX + toothW, toothY);
             ctx.lineTo(
               toothX + toothW * (1 - insetFactor),
-              toothY + toothH * insetFactor
+              toothY + toothH * insetFactor,
             );
             ctx.lineTo(
               toothX + toothW * insetFactor,
-              toothY + toothH * insetFactor
+              toothY + toothH * insetFactor,
             );
             ctx.closePath();
             ctx.fill();
@@ -791,11 +954,11 @@ async function renderOdontogramaPNG(
             ctx.lineTo(toothX + toothW, toothY + toothH);
             ctx.lineTo(
               toothX + toothW * (1 - insetFactor),
-              toothY + toothH * (1 - insetFactor)
+              toothY + toothH * (1 - insetFactor),
             );
             ctx.lineTo(
               toothX + toothW * insetFactor,
-              toothY + toothH * (1 - insetFactor)
+              toothY + toothH * (1 - insetFactor),
             );
             ctx.closePath();
             ctx.fill();
@@ -806,11 +969,11 @@ async function renderOdontogramaPNG(
             ctx.lineTo(toothX, toothY + toothH);
             ctx.lineTo(
               toothX + toothW * insetFactor,
-              toothY + toothH * (1 - insetFactor)
+              toothY + toothH * (1 - insetFactor),
             );
             ctx.lineTo(
               toothX + toothW * insetFactor,
-              toothY + toothH * insetFactor
+              toothY + toothH * insetFactor,
             );
             ctx.closePath();
             ctx.fill();
@@ -821,11 +984,11 @@ async function renderOdontogramaPNG(
             ctx.lineTo(toothX + toothW, toothY + toothH);
             ctx.lineTo(
               toothX + toothW * (1 - insetFactor),
-              toothY + toothH * (1 - insetFactor)
+              toothY + toothH * (1 - insetFactor),
             );
             ctx.lineTo(
               toothX + toothW * (1 - insetFactor),
-              toothY + toothH * insetFactor
+              toothY + toothH * insetFactor,
             );
             ctx.closePath();
             ctx.fill();
@@ -835,7 +998,7 @@ async function renderOdontogramaPNG(
               toothX + toothW * 0.35,
               toothY + toothH * 0.35,
               toothW * 0.3,
-              toothH * 0.3
+              toothH * 0.3,
             );
             break;
         }
@@ -1051,7 +1214,7 @@ function writeLinesDown(
   ws: ExcelJS.Worksheet,
   startAddr: string,
   text: string,
-  opts?: { maxCharsPerLine?: number; stopBeforeAddr?: string }
+  opts?: { maxCharsPerLine?: number; stopBeforeAddr?: string },
 ) {
   const { col, row } = parseCellAddress(startAddr);
   const maxCharsPerLine = opts?.maxCharsPerLine ?? 70;
@@ -1088,7 +1251,7 @@ function writeLinesDown(
   }
 
   console.log(
-    `✅ writeLinesDown: Completed. Wrote ${lines.length} lines from ${startAddr}`
+    `✅ writeLinesDown: Completed. Wrote ${lines.length} lines from ${startAddr}`,
   );
 }
 
@@ -1099,7 +1262,7 @@ function writeTextInMultipleCells(
   startRow: number,
   text: string,
   charsPerCell: number,
-  maxRows: number
+  maxRows: number,
 ) {
   if (!text || !text.trim()) {
     ws.getCell(`${startCol}${startRow}`).value = "";
@@ -1107,7 +1270,7 @@ function writeTextInMultipleCells(
   }
 
   console.log(
-    `📝 writeTextInMultipleCells: Starting at ${startCol}${startRow}`
+    `📝 writeTextInMultipleCells: Starting at ${startCol}${startRow}`,
   );
   console.log(`📝 Text: "${text}"`);
   console.log(`📝 Chars per cell: ${charsPerCell}, Max rows: ${maxRows}`);
@@ -1155,7 +1318,7 @@ function writeTextInMultipleCells(
   }
 
   console.log(
-    `📝 Generated ${finalLines.length} lines after respecting Enter keys`
+    `📝 Generated ${finalLines.length} lines after respecting Enter keys`,
   );
 
   // Escribir cada línea en una celda
@@ -1177,8 +1340,8 @@ function writeTextInMultipleCells(
   console.log(
     `✅ writeTextInMultipleCells: Done! Wrote ${Math.min(
       finalLines.length,
-      maxRows
-    )} lines`
+      maxRows,
+    )} lines`,
   );
 }
 
@@ -1296,7 +1459,7 @@ async function exportOdontoExcel(data: FormOdonto) {
           }
         }
         console.log(
-          `✅ Limpiadas ${celdasLimpiadas} celdas en rango ${CELL.odontogramaRange}`
+          `✅ Limpiadas ${celdasLimpiadas} celdas en rango ${CELL.odontogramaRange}`,
         );
       }
     }
@@ -1306,7 +1469,7 @@ async function exportOdontoExcel(data: FormOdonto) {
     // ========================================
     const odontogramaBuffer = await renderOdontogramaPNG(
       "/Odontograma.png",
-      data.marcas
+      data.marcas,
     );
     console.log("✅ Odontograma renderizado exitosamente");
 
@@ -1351,14 +1514,14 @@ async function exportOdontoExcel(data: FormOdonto) {
       gingivitis:
         acc.gingivitis + (f.gingivitis === "" ? 0 : Number(f.gingivitis)),
     }),
-    { placa: 0, calculo: 0, gingivitis: 0 }
+    { placa: 0, calculo: 0, gingivitis: 0 },
   );
   setCell(ws, `${CELL_IHOS.placaCol}${CELL_IHOS.totalRow}`, totIHOS.placa);
   setCell(ws, `${CELL_IHOS.calculoCol}${CELL_IHOS.totalRow}`, totIHOS.calculo);
   setCell(
     ws,
     `${CELL_IHOS.gingivitisCol}${CELL_IHOS.totalRow}`,
-    totIHOS.gingivitis
+    totIHOS.gingivitis,
   );
 
   if (data.indicadores.periodontal) {
@@ -1465,7 +1628,7 @@ export default function OdontoForm() {
   const [data, setData] = useState<FormOdonto>(() => {
     const defaultData: FormOdonto = {
       nro: "",
-      establecimiento: "",
+      establecimiento: "EP - EMA",
       nombre: "",
       apellido: "",
       sexo: "",
@@ -1524,7 +1687,7 @@ export default function OdontoForm() {
       },
 
       fechaProxSesion: "",
-      odontologo: "",
+      odontologo: "Mayra Cajamarca Moyolema",
       codigo: "",
       firma: "",
       notasEvolucion: "",
@@ -1582,6 +1745,10 @@ export default function OdontoForm() {
 
     (async () => {
       try {
+        const action = sessionStorage.getItem("action");
+        const patientDataStr = sessionStorage.getItem("patientData");
+        const storedIdForm = sessionStorage.getItem("idForm"); // 👈 AGREGAR
+
         let doctorId: string | undefined =
           (user as any)?.id ??
           (() => {
@@ -1594,12 +1761,65 @@ export default function OdontoForm() {
             }
           })();
 
+        // SI ES "EDIT", NO LLAMAR A LA API
+      if (storedIdForm || action === "edit") {
+        const storedFormData = sessionStorage.getItem("formData");
+        const storedPatientId = sessionStorage.getItem("patientId");
+
+        if (storedFormData) {
+          const parsedFormData = JSON.parse(storedFormData);
+          setData((prev) => ({  // 👈 CORREGIDO: era setFormData, ahora es setData
+            ...prev,
+            ...parsedFormData,
+          }));
+
+          setIds({ patientId: storedPatientId, doctorId });
+        }
+
+        setResolviendoIds(false);
+        return;
+      }
+
+        // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+        if (action === "create" && patientDataStr) {
+          try {
+            const patientData = JSON.parse(patientDataStr);
+
+            setIds({ patientId: patientData.id, doctorId });
+
+            setData((prev) => ({
+              ...prev,
+              nombre: prev.nombre || `${patientData.nombres ?? ""}`.trim(),
+              apellido:
+                prev.apellido || `${patientData.apellidos ?? ""}`.trim(),
+              sexo:
+                prev.sexo ||
+                (patientData.genero === "Masculino"
+                  ? "M"
+                  : patientData.genero === "Femenino"
+                    ? "F"
+                    : ""),
+              nro: prev.nro && prev.nro !== "" ? prev.nro : "1",
+              nHistoriaClinica:
+                prev.nHistoriaClinica && prev.nHistoriaClinica !== ""
+                  ? prev.nHistoriaClinica
+                  : "1",
+            }));
+
+            setResolviendoIds(false);
+            return;
+          } catch (error) {
+            console.error("Error al parsear datos de sessionStorage:", error);
+          }
+        }
+
+        // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
         let patientId: string | undefined;
         if (cedulaInit || cedulaSS) {
           const paciente = await loadPatientByCedulaWithFormStats(
             cedulaInit || cedulaSS,
             "MSP-014",
-            doctorId ?? ""
+            doctorId ?? "",
           );
           patientId =
             paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
@@ -1614,16 +1834,16 @@ export default function OdontoForm() {
                 ((paciente?.genero ?? "").toLowerCase().startsWith("m")
                   ? "M"
                   : (paciente?.genero ?? "").toLowerCase().startsWith("f")
-                  ? "F"
-                  : ""),
+                    ? "F"
+                    : ""),
               nro:
                 prev.nro && prev.nro !== ""
                   ? prev.nro
-                  : paciente?.siguienteNumeroFormulario?.toString() ?? "",
+                  : (paciente?.siguienteNumeroFormulario?.toString() ?? ""),
               nHistoriaClinica:
                 prev.nHistoriaClinica && prev.nHistoriaClinica !== ""
                   ? prev.nHistoriaClinica
-                  : paciente?.siguienteNumeroFormulario?.toString() ?? "",
+                  : (paciente?.siguienteNumeroFormulario?.toString() ?? ""),
             }));
           }
         }
@@ -1696,7 +1916,7 @@ export default function OdontoForm() {
     if (symbolSel === "PROTESIS_REMOV") {
       if (!rangeStart || !rangeEnd) {
         toast.error(
-          "Para prótesis removible, debes seleccionar el rango de dientes (desde - hasta)"
+          "Para prótesis removible, debes seleccionar el rango de dientes (desde - hasta)",
         );
         return;
       }
@@ -1712,7 +1932,7 @@ export default function OdontoForm() {
         .map(Number)
         .sort((a, b) => a - b);
       const teethInRange = allTeeth.filter(
-        (t) => t >= rangeStart && t <= rangeEnd
+        (t) => t >= rangeStart && t <= rangeEnd,
       );
 
       if (teethInRange.length === 0) {
@@ -1735,7 +1955,7 @@ export default function OdontoForm() {
       }));
 
       toast.success(
-        `Prótesis removible agregada del diente ${rangeStart} al ${rangeEnd}`
+        `Prótesis removible agregada del diente ${rangeStart} al ${rangeEnd}`,
       );
       setRangeStart(null);
       setRangeEnd(null);
@@ -1770,7 +1990,7 @@ export default function OdontoForm() {
       }));
 
       toast.success(
-        `Prótesis total agregada a toda la fila (${row.length} dientes)`
+        `Prótesis total agregada a toda la fila (${row.length} dientes)`,
       );
       return;
     }
@@ -1790,7 +2010,7 @@ export default function OdontoForm() {
         (m) =>
           m.toothNumber === data.selectedToothNumber &&
           m.symbol === symbolSel &&
-          m.area === areaSel
+          m.area === areaSel,
       );
 
       if (existingMark) {
@@ -1802,12 +2022,12 @@ export default function OdontoForm() {
       // Para otros símbolos, verificar si ya existe ese mismo símbolo en el diente
       existingMark = data.marcas.find(
         (m) =>
-          m.toothNumber === data.selectedToothNumber && m.symbol === symbolSel
+          m.toothNumber === data.selectedToothNumber && m.symbol === symbolSel,
       );
 
       if (existingMark) {
         toast.warning(
-          `El diente ya tiene marcado: ${ODO_SYMBOLS[symbolSel].desc}`
+          `El diente ya tiene marcado: ${ODO_SYMBOLS[symbolSel].desc}`,
         );
         return;
       }
@@ -1835,7 +2055,7 @@ export default function OdontoForm() {
         ? ` - ${areaSel}`
         : "";
     toast.success(
-      `${ODO_SYMBOLS[symbolSel].desc} agregada al diente ${data.selectedToothNumber}${areaText}`
+      `${ODO_SYMBOLS[symbolSel].desc} agregada al diente ${data.selectedToothNumber}${areaText}`,
     );
   };
 
@@ -1881,7 +2101,7 @@ export default function OdontoForm() {
       handleCancel();
     } else
       toast.error(
-        errorRegisterCompleteForm || "Error al registrar el formulario"
+        errorRegisterCompleteForm || "Error al registrar el formulario",
       );
   };
 
@@ -1923,7 +2143,7 @@ export default function OdontoForm() {
 
       if (!response) {
         toast.error(
-          errorRegisterCompleteForm || "Error al registrar el formulario"
+          errorRegisterCompleteForm || "Error al registrar el formulario",
         );
         return;
       }
@@ -2207,31 +2427,443 @@ export default function OdontoForm() {
                 4. SIGNOS VITALES Y MEDICIONES
               </p>
             </div>
-            <div className="p-4 grid grid-cols-2 md:grid-cols-8 gap-3">
-              {[
-                ["ta", "Tensión arterial"],
-                ["fc", "Frec. cardíaca"],
-                ["fr", "Frec. respiratoria"],
-                ["tb", "Temp. bucal"],
-                ["tax", "Temp. axilar"],
-                ["peso", "Peso"],
-                ["talla", "Talla"],
-              ].map(([key, label]) => (
-                <div key={key} className="space-y-1">
-                  <Label>{label}</Label>
+            <div className="p-4 space-y-6">
+              {/* Grid de inputs de signos vitales */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {/* Tensión Arterial */}
+                <div>
+                  <Label className="text-sm font-medium">
+                    Tensión arterial
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 90-129 / 60-79
+                    </span>
+                  </Label>
                   <Input
-                    value={(data.signos as any)[key] || ""}
+                    placeholder="120/80"
+                    value={data.signos?.ta || ""}
                     onChange={(e) =>
                       setData((p) => ({
                         ...p,
-                        signos: { ...p.signos, [key]: e.target.value },
+                        signos: { ...p.signos, ta: e.target.value },
                       }))
+                    }
+                    className={
+                      analizarTensionArterial(data.signos?.ta)?.nivel ===
+                        "crítico" ||
+                      analizarTensionArterial(data.signos?.ta)?.nivel === "alto"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarTensionArterial(data.signos?.ta)?.nivel ===
+                            "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : ""
                     }
                   />
                 </div>
-              ))}
-              <div className="space-y-1">
-                <Label>No aplica</Label>
+
+                {/* Frecuencia Cardíaca */}
+                <div>
+                  <Label className="text-sm font-medium">
+                    Frec. cardíaca (lpm)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Adulto: 60-100
+                    </span>
+                  </Label>
+                  <Input
+                    placeholder="75"
+                    value={data.signos?.fc || ""}
+                    onChange={(e) =>
+                      setData((p) => ({
+                        ...p,
+                        signos: { ...p.signos, fc: e.target.value },
+                      }))
+                    }
+                    className={
+                      analizarFrecuenciaCardiaca(
+                        data.signos?.fc,
+                        data.edad?.toString(),
+                      )?.nivel === "crítico" ||
+                      analizarFrecuenciaCardiaca(
+                        data.signos?.fc,
+                        data.edad?.toString(),
+                      )?.nivel === "alto" ||
+                      analizarFrecuenciaCardiaca(
+                        data.signos?.fc,
+                        data.edad?.toString(),
+                      )?.nivel === "bajo"
+                        ? "border-red-400 focus:border-red-500"
+                        : ""
+                    }
+                  />
+                </div>
+
+                {/* Frecuencia Respiratoria */}
+                <div>
+                  <Label className="text-sm font-medium">
+                    Frec. respiratoria (rpm)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Adulto: 12-20
+                    </span>
+                  </Label>
+                  <Input
+                    placeholder="16"
+                    value={data.signos?.fr || ""}
+                    onChange={(e) =>
+                      setData((p) => ({
+                        ...p,
+                        signos: { ...p.signos, fr: e.target.value },
+                      }))
+                    }
+                    className={
+                      analizarFrecuenciaRespiratoria(
+                        data.signos?.fr,
+                        data.edad?.toString(),
+                      )?.nivel === "crítico" ||
+                      analizarFrecuenciaRespiratoria(
+                        data.signos?.fr,
+                        data.edad?.toString(),
+                      )?.nivel === "alto" ||
+                      analizarFrecuenciaRespiratoria(
+                        data.signos?.fr,
+                        data.edad?.toString(),
+                      )?.nivel === "bajo"
+                        ? "border-red-400 focus:border-red-500"
+                        : ""
+                    }
+                  />
+                </div>
+
+                {/* Temperatura Bucal */}
+                <div>
+                  <Label className="text-sm font-medium">
+                    Temp. bucal (°C)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 36.5-37.5
+                    </span>
+                  </Label>
+                  <Input
+                    placeholder="36.8"
+                    value={data.signos?.tb || ""}
+                    onChange={(e) =>
+                      setData((p) => ({
+                        ...p,
+                        signos: { ...p.signos, tb: e.target.value },
+                      }))
+                    }
+                    className={
+                      analizarTemperatura(data.signos?.tb, "bucal")?.nivel ===
+                        "alto" ||
+                      analizarTemperatura(data.signos?.tb, "bucal")?.nivel ===
+                        "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarTemperatura(data.signos?.tb, "bucal")
+                              ?.nivel === "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : ""
+                    }
+                  />
+                </div>
+
+                {/* Temperatura Axilar */}
+                <div>
+                  <Label className="text-sm font-medium">
+                    Temp. axilar (°C)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 36.0-37.0
+                    </span>
+                  </Label>
+                  <Input
+                    placeholder="36.5"
+                    value={data.signos?.tax || ""}
+                    onChange={(e) =>
+                      setData((p) => ({
+                        ...p,
+                        signos: { ...p.signos, tax: e.target.value },
+                      }))
+                    }
+                    className={
+                      analizarTemperatura(data.signos?.tax, "axilar")?.nivel ===
+                        "alto" ||
+                      analizarTemperatura(data.signos?.tax, "axilar")?.nivel ===
+                        "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarTemperatura(data.signos?.tax, "axilar")
+                              ?.nivel === "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : ""
+                    }
+                  />
+                </div>
+
+                {/* Peso */}
+                <div>
+                  <Label className="text-sm font-medium">
+                    Peso (kg)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Para calcular IMC
+                    </span>
+                  </Label>
+                  <Input
+                    placeholder="70"
+                    value={data.signos?.peso || ""}
+                    onChange={(e) => {
+                      const newPeso = e.target.value;
+                      setData((p) => {
+                        const imc = calcularYAnalizarIMC(
+                          newPeso,
+                          p.signos?.talla,
+                        );
+                        return {
+                          ...p,
+                          signos: {
+                            ...p.signos,
+                            peso: newPeso,
+                            imc: imc?.valor || p.signos?.imc,
+                          },
+                        };
+                      });
+                    }}
+                  />
+                </div>
+
+                {/* Talla */}
+                <div>
+                  <Label className="text-sm font-medium">
+                    Talla (cm)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Para calcular IMC
+                    </span>
+                  </Label>
+                  <Input
+                    placeholder="170"
+                    value={data.signos?.talla || ""}
+                    onChange={(e) => {
+                      const newTalla = e.target.value;
+                      setData((p) => {
+                        const imc = calcularYAnalizarIMC(
+                          p.signos?.peso,
+                          newTalla,
+                        );
+                        return {
+                          ...p,
+                          signos: {
+                            ...p.signos,
+                            talla: newTalla,
+                            imc: imc?.valor || p.signos?.imc,
+                          },
+                        };
+                      });
+                    }}
+                  />
+                </div>
+
+                {/* IMC (calculado automáticamente) */}
+                <div>
+                  <Label className="text-sm font-medium">
+                    IMC (kg/m²)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 18.5-24.9
+                    </span>
+                  </Label>
+                  <Input
+                    placeholder="Automático"
+                    value={data.signos?.imc || ""}
+                    readOnly
+                    className={
+                      calcularYAnalizarIMC(
+                        data.signos?.peso,
+                        data.signos?.talla,
+                      )?.nivel === "anormal"
+                        ? "bg-gray-100 border-orange-400"
+                        : "bg-gray-100"
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* HALLAZGOS CLÍNICOS */}
+              {(() => {
+                const hallazgos = [];
+
+                const taAnalisis = analizarTensionArterial(data.signos?.ta);
+                if (taAnalisis && taAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (taAnalisis.nivel === "crítico")
+                    termino = "Crisis hipertensiva";
+                  else if (taAnalisis.nivel === "alto")
+                    termino = "Hipertensión arterial";
+                  else if (taAnalisis.nivel === "elevado")
+                    termino = "Presión arterial elevada";
+                  else if (taAnalisis.nivel === "bajo")
+                    termino = "Hipotensión arterial";
+                  hallazgos.push({
+                    termino,
+                    valor: `TA: ${data.signos?.ta} mmHg`,
+                    critico: taAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const fcAnalisis = analizarFrecuenciaCardiaca(
+                  data.signos?.fc,
+                  data.edad?.toString(),
+                );
+                if (fcAnalisis && fcAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (
+                    fcAnalisis.nivel === "crítico" &&
+                    parseInt(data.signos?.fc) > 100
+                  )
+                    termino = "Taquicardia severa";
+                  else if (fcAnalisis.nivel === "alto") termino = "Taquicardia";
+                  else if (
+                    fcAnalisis.nivel === "crítico" &&
+                    parseInt(data.signos?.fc) < 60
+                  )
+                    termino = "Bradicardia severa";
+                  else if (fcAnalisis.nivel === "bajo") termino = "Bradicardia";
+                  hallazgos.push({
+                    termino,
+                    valor: `FC: ${data.signos?.fc} lpm`,
+                    critico: fcAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const frAnalisis = analizarFrecuenciaRespiratoria(
+                  data.signos?.fr,
+                  data.edad?.toString(),
+                );
+                if (frAnalisis && frAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (
+                    frAnalisis.nivel === "crítico" &&
+                    parseInt(data.signos?.fr) > 20
+                  )
+                    termino = "Taquipnea severa";
+                  else if (frAnalisis.nivel === "alto") termino = "Taquipnea";
+                  else if (
+                    frAnalisis.nivel === "crítico" &&
+                    parseInt(data.signos?.fr) < 12
+                  )
+                    termino = "Bradipnea severa";
+                  else if (frAnalisis.nivel === "bajo") termino = "Bradipnea";
+                  hallazgos.push({
+                    termino,
+                    valor: `FR: ${data.signos?.fr} rpm`,
+                    critico: frAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const tbAnalisis = analizarTemperatura(
+                  data.signos?.tb,
+                  "bucal",
+                );
+                if (tbAnalisis && tbAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (
+                    tbAnalisis.nivel === "crítico" &&
+                    parseFloat(data.signos?.tb) >= 39
+                  )
+                    termino = "Fiebre alta";
+                  else if (tbAnalisis.nivel === "alto") termino = "Fiebre";
+                  else if (tbAnalisis.nivel === "elevado")
+                    termino = "Febrícula";
+                  else if (
+                    tbAnalisis.nivel === "crítico" &&
+                    parseFloat(data.signos?.tb) < 35
+                  )
+                    termino = "Hipotermia";
+                  else if (tbAnalisis.nivel === "bajo")
+                    termino = "Temperatura baja";
+                  hallazgos.push({
+                    termino,
+                    valor: `T°: ${data.signos?.tb} °C`,
+                    critico: tbAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const taxAnalisis = analizarTemperatura(
+                  data.signos?.tax,
+                  "axilar",
+                );
+                if (
+                  taxAnalisis &&
+                  taxAnalisis.nivel !== "normal" &&
+                  !tbAnalisis
+                ) {
+                  let termino = "";
+                  if (
+                    taxAnalisis.nivel === "crítico" &&
+                    parseFloat(data.signos?.tax) >= 39
+                  )
+                    termino = "Fiebre alta";
+                  else if (taxAnalisis.nivel === "alto") termino = "Fiebre";
+                  else if (taxAnalisis.nivel === "elevado")
+                    termino = "Febrícula";
+                  else if (
+                    taxAnalisis.nivel === "crítico" &&
+                    parseFloat(data.signos?.tax) < 35
+                  )
+                    termino = "Hipotermia";
+                  else if (taxAnalisis.nivel === "bajo")
+                    termino = "Temperatura baja";
+                  hallazgos.push({
+                    termino,
+                    valor: `T°: ${data.signos?.tax} °C`,
+                    critico: taxAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const imcAnalisis = calcularYAnalizarIMC(
+                  data.signos?.peso,
+                  data.signos?.talla,
+                );
+                if (imcAnalisis && imcAnalisis.nivel !== "normal") {
+                  hallazgos.push({
+                    termino: imcAnalisis.texto,
+                    valor: `IMC: ${imcAnalisis.valor} kg/m²`,
+                    critico: false,
+                  });
+                }
+
+                if (hallazgos.length === 0) return null;
+
+                return (
+                  <div className="mt-4 border border-gray-300 rounded bg-white">
+                    <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-300">
+                      <h4 className="font-semibold text-gray-700 text-sm uppercase tracking-wide">
+                        Hallazgos clínicos en signos vitales
+                      </h4>
+                    </div>
+                    <div className="px-4 py-3">
+                      <ul className="space-y-1.5">
+                        {hallazgos.map((hallazgo, idx) => (
+                          <li key={idx} className="flex items-start text-sm">
+                            <span className="text-gray-500 mr-2 mt-0.5">•</span>
+                            <div className="flex-1">
+                              <span className="text-gray-800 font-medium">
+                                {hallazgo.termino}
+                              </span>
+                              <span className="text-gray-600 ml-2">
+                                ({hallazgo.valor})
+                              </span>
+                              {hallazgo.critico && (
+                                <span className="ml-2 text-xs font-semibold text-red-600 uppercase">
+                                  [Crítico]
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Select "No aplica" */}
+              <div className="flex items-center gap-3 pt-2 border-t border-gray-200">
+                <Label className="text-sm font-medium">
+                  Signos vitales no aplican:
+                </Label>
                 <Select
                   value={data.signos?.noAplica ? "SI" : "NO"}
                   onValueChange={(v) =>
@@ -2241,7 +2873,7 @@ export default function OdontoForm() {
                     }))
                   }
                 >
-                  <SelectTrigger className="border-gray-300 focus:border-emerald-500">
+                  <SelectTrigger className="w-32 border-gray-300 focus:border-emerald-500">
                     <SelectValue placeholder="Seleccione" />
                   </SelectTrigger>
                   <SelectContent>
@@ -2368,7 +3000,7 @@ export default function OdontoForm() {
                         value={rangeStart || ""}
                         onChange={(e) =>
                           setRangeStart(
-                            e.target.value ? parseInt(e.target.value) : null
+                            e.target.value ? parseInt(e.target.value) : null,
                           )
                         }
                         className="w-32 border-gray-300 focus:border-emerald-500"
@@ -2382,7 +3014,7 @@ export default function OdontoForm() {
                         value={rangeEnd || ""}
                         onChange={(e) =>
                           setRangeEnd(
-                            e.target.value ? parseInt(e.target.value) : null
+                            e.target.value ? parseInt(e.target.value) : null,
                           )
                         }
                         className="w-32 border-gray-300 focus:border-emerald-500"
@@ -2855,7 +3487,7 @@ export default function OdontoForm() {
 
                           // Ordenar por número de diente
                           const sortedMarks = [...marks].sort(
-                            (a, b) => a.toothNumber - b.toothNumber
+                            (a, b) => a.toothNumber - b.toothNumber,
                           );
 
                           // Encontrar grupos contiguos
@@ -2953,7 +3585,7 @@ export default function OdontoForm() {
                               </g>
                             );
                           });
-                        }
+                        },
                       );
                     })()}
 
@@ -2999,11 +3631,11 @@ export default function OdontoForm() {
 
                           const minX = Math.min(...positions.map((p) => p.x));
                           const maxX = Math.max(
-                            ...positions.map((p) => p.x + p.width)
+                            ...positions.map((p) => p.x + p.width),
                           );
                           const minY = Math.min(...positions.map((p) => p.y));
                           const maxY = Math.max(
-                            ...positions.map((p) => p.y + p.height)
+                            ...positions.map((p) => p.y + p.height),
                           );
 
                           const color =
@@ -3026,7 +3658,7 @@ export default function OdontoForm() {
                               opacity={0.9}
                             />
                           );
-                        }
+                        },
                       );
                     })()}
                   </svg>
@@ -3212,7 +3844,7 @@ export default function OdontoForm() {
                       calculo: acc.calculo + toNum(f.calculo),
                       gingivitis: acc.gingivitis + toNum(f.gingivitis),
                     }),
-                    { placa: 0, calculo: 0, gingivitis: 0 }
+                    { placa: 0, calculo: 0, gingivitis: 0 },
                   );
 
                   return (
@@ -3455,77 +4087,68 @@ export default function OdontoForm() {
               <p className="text-emerald-800 font-semibold">10. DIAGNÓSTICO</p>
             </div>
             <div className="p-4 space-y-3">
+              {/* ========================================== */}
+              {/* ✅ AGREGAR ESTOS HEADERS AQUÍ (NUEVO) */}
+              {/* ========================================== */}
+              <div className="grid grid-cols-12 gap-2 bg-green-50 border border-gray-200 rounded-md p-3 font-semibold text-sm text-gray-700">
+                <div className="col-span-7">DIAGNÓSTICO</div>
+                <div className="col-span-2 text-center">CIE-10</div>
+                <div className="col-span-1 text-center">PRE</div>
+                <div className="col-span-1 text-center">DEF</div>
+                <div className="col-span-1 text-center">FOM</div>
+              </div>
+              {/* ========================================== */}
+              {/* FIN DE HEADERS */}
+              {/* ========================================== */}
+
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="grid grid-cols-12 gap-2">
-                  <div className="col-span-7">
-                    <Input
-                      placeholder={`${i + 1}. Diagnóstico`}
-                      value={data.diagnosticos[i]?.texto || ""}
-                      onChange={(e) =>
-                        setData((p) => {
-                          const arr = [...(p.diagnosticos || [])];
-                          arr[i] = {
-                            ...(arr[i] || { texto: "" }),
-                            texto: e.target.value,
-                          };
-                          return { ...p, diagnosticos: arr };
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="col-span-2">
-                    <Input
-                      placeholder="CIE-10"
-                      value={data.diagnosticos[i]?.cie || ""}
-                      onChange={(e) =>
-                        setData((p) => {
-                          const arr = [...(p.diagnosticos || [])];
-                          arr[i] = { ...(arr[i] || {}), cie: e.target.value };
-                          return { ...p, diagnosticos: arr };
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="col-span-1">
-                    <Input
-                      placeholder="PRE"
-                      value={data.diagnosticos[i]?.PRE || ""}
-                      onChange={(e) =>
-                        setData((p) => {
-                          const arr = [...(p.diagnosticos || [])];
-                          arr[i] = { ...(arr[i] || {}), PRE: e.target.value };
-                          return { ...p, diagnosticos: arr };
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="col-span-1">
-                    <Input
-                      placeholder="DEF"
-                      value={data.diagnosticos[i]?.DEF || ""}
-                      onChange={(e) =>
-                        setData((p) => {
-                          const arr = [...(p.diagnosticos || [])];
-                          arr[i] = { ...(arr[i] || {}), DEF: e.target.value };
-                          return { ...p, diagnosticos: arr };
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="col-span-1">
-                    <Input
-                      placeholder="FOM"
-                      value={data.diagnosticos[i]?.FOM || ""}
-                      onChange={(e) =>
-                        setData((p) => {
-                          const arr = [...(p.diagnosticos || [])];
-                          arr[i] = { ...(arr[i] || {}), FOM: e.target.value };
-                          return { ...p, diagnosticos: arr };
-                        })
-                      }
-                    />
-                  </div>
-                </div>
+                <ICD10OdontologyDiagnosisRow
+                  key={i}
+                  diagnosisValue={data.diagnosticos[i]?.texto || ""}
+                  codeValue={data.diagnosticos[i]?.cie || ""}
+                  preValue={data.diagnosticos[i]?.PRE || ""}
+                  defValue={data.diagnosticos[i]?.DEF || ""}
+                  fomValue={data.diagnosticos[i]?.FOM || ""}
+                  onDiagnosisChange={(val) =>
+                    setData((p) => {
+                      const arr = [...(p.diagnosticos || [])];
+                      arr[i] = {
+                        ...(arr[i] || { texto: "" }),
+                        texto: val,
+                      };
+                      return { ...p, diagnosticos: arr };
+                    })
+                  }
+                  onCodeChange={(val) =>
+                    setData((p) => {
+                      const arr = [...(p.diagnosticos || [])];
+                      arr[i] = { ...(arr[i] || {}), cie: val };
+                      return { ...p, diagnosticos: arr };
+                    })
+                  }
+                  onPreChange={(val) =>
+                    setData((p) => {
+                      const arr = [...(p.diagnosticos || [])];
+                      arr[i] = { ...(arr[i] || {}), PRE: val };
+                      return { ...p, diagnosticos: arr };
+                    })
+                  }
+                  onDefChange={(val) =>
+                    setData((p) => {
+                      const arr = [...(p.diagnosticos || [])];
+                      arr[i] = { ...(arr[i] || {}), DEF: val };
+                      return { ...p, diagnosticos: arr };
+                    })
+                  }
+                  onFomChange={(val) =>
+                    setData((p) => {
+                      const arr = [...(p.diagnosticos || [])];
+                      arr[i] = { ...(arr[i] || {}), FOM: val };
+                      return { ...p, diagnosticos: arr };
+                    })
+                  }
+                  diagnosisPlaceholder={`${i + 1}. Diagnóstico`}
+                />
               ))}
             </div>
           </div>
@@ -3542,7 +4165,7 @@ export default function OdontoForm() {
                 const row = data.tratamientos[i] || {};
                 return (
                   <div key={i} className="grid grid-cols-12 gap-2 items-center">
-                    <div className="col-span-3">
+                    <div className="col-span-6">
                       <Input
                         placeholder={`${i + 1}. Medicamento genérico`}
                         value={row.medic || ""}

@@ -162,11 +162,11 @@ export default function CombinedRadiologyForm() {
     age: "",
     patientPhone: "",
     date: "",
-    doctor: "",
+    doctor: "Mayra Cajamarca Moyolema",
     professional: "",
-    doctorPhone: "",
-    clinic: "",
-    clinicPhone: "",
+    doctorPhone: "0997629854",
+    clinic: "Departamento Médico EP-EMA",
+    clinicPhone: "032406940",
     numero: "",
 
     // B. RADIOGRAFÍA INTRAORAL
@@ -261,7 +261,7 @@ export default function CombinedRadiologyForm() {
   });
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value, type } = e.target as HTMLInputElement;
 
@@ -281,7 +281,7 @@ export default function CombinedRadiologyForm() {
 
   const handleSelectChange = (
     name: keyof CombinedRadiologyFormData,
-    value: string
+    value: string,
   ) => {
     setFormData((prev) => ({
       ...prev,
@@ -332,11 +332,10 @@ export default function CombinedRadiologyForm() {
       toast.success("Formulario de urgencias guardado");
       clearFormSessionStorage();
       handleCancel();
-    }
-    else
+    } else
       toast.error(
         errorRegisterCompleteForm ||
-          "Error al registrar el formulario de urgencias"
+          "Error al registrar el formulario de urgencias",
       );
   };
 
@@ -378,7 +377,7 @@ export default function CombinedRadiologyForm() {
       if (!response) {
         toast.error(
           errorRegisterCompleteForm ||
-            "Error al registrar el formulario de urgencias"
+            "Error al registrar el formulario de urgencias",
         );
         return; // si falla el guardado, no descargamos
       }
@@ -403,7 +402,7 @@ export default function CombinedRadiologyForm() {
 
       if (!response.ok) {
         throw new Error(
-          `Error al cargar el archivo: ${response.status} ${response.statusText}`
+          `Error al cargar el archivo: ${response.status} ${response.statusText}`,
         );
       }
 
@@ -411,7 +410,7 @@ export default function CombinedRadiologyForm() {
 
       if (!arrayBuffer || arrayBuffer.byteLength === 0) {
         throw new Error(
-          "El archivo Excel está vacío o no se pudo cargar correctamente"
+          "El archivo Excel está vacío o no se pudo cargar correctamente",
         );
       }
 
@@ -422,7 +421,7 @@ export default function CombinedRadiologyForm() {
 
       if (!worksheet) {
         throw new Error(
-          "No se encontró la hoja de trabajo en el archivo Excel"
+          "No se encontró la hoja de trabajo en el archivo Excel",
         );
       }
 
@@ -570,7 +569,7 @@ export default function CombinedRadiologyForm() {
     } catch (error) {
       console.error("Error al exportar a Excel:", error);
       alert(
-        `Error: ${error.message}. Verifica que el archivo RX.xlsx esté en la carpeta public.`
+        `Error: ${error.message}. Verifica que el archivo RX.xlsx esté en la carpeta public.`,
       );
     }
   }
@@ -596,7 +595,7 @@ export default function CombinedRadiologyForm() {
   };
   const [idForm, setIdFrom] = useState("");
   const [cedulaInit] = useState<string>(
-    () => searchParams?.get("cedula") || (params as any)?.cedula || ""
+    () => searchParams?.get("cedula") || (params as any)?.cedula || "",
   );
   const resolvedOnceRef = useRef(false);
 
@@ -613,19 +612,11 @@ export default function CombinedRadiologyForm() {
     (async () => {
       try {
         if (typeof window !== "undefined") {
-          const data = sessionStorage.getItem("formData");
-          const idForm = sessionStorage.getItem("idForm");
+          const action = sessionStorage.getItem("action");
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedIdForm = sessionStorage.getItem("idForm");
+          const patientDataStr = sessionStorage.getItem("patientData");
 
-          let parsedData: any = null;
-          if (data && idForm) {
-            parsedData = JSON.parse(data);
-            setFormData(parsedData);
-            setIdFrom(idForm);
-            sessionStorage.removeItem("formData");
-            sessionStorage.removeItem("idForm");
-          }
-
-          // Doctor ID de auth o localStorage
           let doctorId: string | undefined =
             (user as any)?.id ??
             (() => {
@@ -639,13 +630,62 @@ export default function CombinedRadiologyForm() {
               }
             })();
 
-          // Paciente por cédula
+          // SI ES "EDIT", NO LLAMAR A LA API
+          if (storedIdForm || action === "edit") {
+            const storedPatientId = sessionStorage.getItem("patientId");
+
+            if (storedFormData && storedIdForm) {
+              const parsedFormData = JSON.parse(storedFormData);
+              setFormData((prev: any) => ({
+                ...prev,
+                ...parsedFormData,
+              }));
+              setIdFrom(storedIdForm);
+
+              setIds({ patientId: storedPatientId, doctorId });
+
+              // Limpiar sessionStorage después de cargar
+              sessionStorage.removeItem("formData");
+              sessionStorage.removeItem("idForm");
+            }
+
+            setResolviendoIds(false);
+            return;
+          }
+
+          // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+          if (action === "create" && patientDataStr) {
+            try {
+              const patientData = JSON.parse(patientDataStr);
+
+              setIds({ patientId: patientData.id, doctorId });
+
+              setFormData((prev: any) => ({
+                ...prev,
+                patientName: patientData.nombres + " " + patientData.apellidos,
+                cedula: prev.cedula || (patientData.cedula ?? ""),
+                age: calculateAge(patientData.fechaNacimiento ?? ""),
+                direccion: prev.direccion || (patientData.direccion ?? ""),
+                patientPhone: prev.telefono || (patientData.telefono ?? ""),
+                numero: prev.numero || "1",
+                date:
+                  prev.fechaAtencion || new Date().toISOString().split("T")[0],
+              }));
+
+              setResolviendoIds(false);
+              return;
+            } catch (error) {
+              console.error("Error al parsear datos de sessionStorage:", error);
+            }
+          }
+
+          // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
           let patientId: string | undefined;
-          if (cedulaInit || (parsedData && parsedData.cedula)) {
+          if (cedulaInit) {
             const paciente = await loadPatientByCedulaWithFormStats(
-              cedulaInit || parsedData.cedula,
+              cedulaInit,
               "RadX",
-              doctorId ?? ""
+              doctorId ?? "",
             );
             const doctor = await loadPatient(doctorId || "");
             patientId =
@@ -662,7 +702,6 @@ export default function CombinedRadiologyForm() {
                 numero:
                   prev.numero ||
                   (paciente.siguienteNumeroFormulario?.toString() ?? ""),
-                // Defaults de atención (solo si están vacíos en la UI)
                 date:
                   prev.fechaAtencion || new Date().toISOString().split("T")[0],
               }));
@@ -918,7 +957,7 @@ export default function CombinedRadiologyForm() {
                   "27",
                   "28",
                 ],
-                "Arcada Superior Adulta"
+                "Arcada Superior Adulta",
               )}
 
               {/* Cuadrícula de dientes adultos inferiores */}
@@ -941,19 +980,19 @@ export default function CombinedRadiologyForm() {
                   "37",
                   "38",
                 ],
-                "Arcada Inferior Adulta"
+                "Arcada Inferior Adulta",
               )}
 
               {/* Cuadrícula de dientes infantiles superiores */}
               {renderToothGrid(
                 ["55", "54", "53", "52", "51", "61", "62", "63", "64", "65"],
-                "Arcada Superior Infantil"
+                "Arcada Superior Infantil",
               )}
 
               {/* Cuadrícula de dientes infantiles inferiores */}
               {renderToothGrid(
                 ["85", "84", "83", "82", "81", "71", "72", "73", "74", "75"],
-                "Arcada Inferior Infantil"
+                "Arcada Inferior Infantil",
               )}
 
               <div className="space-y-4 mt-6">

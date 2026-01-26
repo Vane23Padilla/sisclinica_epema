@@ -42,6 +42,9 @@ export const ModalRegister = ({
 }) => {
   const [formError, setFormError] = useState("");
   const [isEdit, setIsEdit] = useState(false);
+  const [fechaNacimientoError, setFechaNacimientoError] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [telefonoError, setTelefonoError] = useState("");
 
   useEffect(() => {
     if (formData.id) {
@@ -51,8 +54,276 @@ export const ModalRegister = ({
     }
   }, [formData.id]);
 
+  const validateFechaNacimiento = (fecha: string): string | null => {
+    if (!fecha) return null;
+
+    const fechaNacimiento = new Date(fecha);
+    const hoy = new Date();
+
+    // Normalizar las fechas a medianoche para comparación precisa
+    hoy.setHours(0, 0, 0, 0);
+    fechaNacimiento.setHours(0, 0, 0, 0);
+
+    // Validar que la fecha no sea futura
+    if (fechaNacimiento > hoy) {
+      return "La fecha de nacimiento no puede ser futura";
+    }
+
+    // Calcular edad
+    let edad = hoy.getFullYear() - fechaNacimiento.getFullYear();
+    const mesActual = hoy.getMonth();
+    const mesNacimiento = fechaNacimiento.getMonth();
+
+    if (
+      mesActual < mesNacimiento ||
+      (mesActual === mesNacimiento && hoy.getDate() < fechaNacimiento.getDate())
+    ) {
+      edad--;
+    }
+
+    // Validar que la edad sea válida (no negativa)
+    if (edad < 0) {
+      return "La edad calculada no es válida";
+    }
+
+    // Validar edad mínima (opcional - puedes comentar estas líneas si no necesitas edad mínima)
+    // if (edad < 18) {
+    //   return "El paciente debe ser mayor de 18 años";
+    // }
+
+    // Validar edad máxima razonable
+    if (edad > 150) {
+      return "La fecha de nacimiento no es válida";
+    }
+
+    return null;
+  };
+
+  const handleFechaNacimientoChange = (fecha: string) => {
+    setFormData({
+      ...formData,
+      fecha_nacimiento: fecha,
+    });
+
+    const error = validateFechaNacimiento(fecha);
+    if (error) {
+      setFechaNacimientoError(error);
+      // Limpiar el error después de 5 segundos
+      setTimeout(() => {
+        setFechaNacimientoError("");
+      }, 5000);
+    } else {
+      setFechaNacimientoError("");
+    }
+  };
+
+  const validateEmail = (email: string): string | null => {
+    // Si el email está vacío, es válido (campo opcional)
+    if (!email || email.trim() === "") return null;
+
+    // 6. No debe contener espacios
+    if (/\s/.test(email)) {
+      return "El correo no debe contener espacios";
+    }
+
+    // 7. No debe tener caracteres prohibidos
+    const caracteresProhibidos = /[(),:;<>[\]{}¿?¡!/#%&*¨]/;
+    if (caracteresProhibidos.test(email)) {
+      return "El correo contiene caracteres no permitidos";
+    }
+
+    // 1. Debe contener un solo símbolo "@"
+    const atCount = (email.match(/@/g) || []).length;
+    if (atCount === 0) {
+      return "El correo debe contener el símbolo @";
+    }
+    if (atCount > 1) {
+      return "El correo solo puede contener un símbolo @";
+    }
+
+    const partes = email.split("@");
+    const usuario = partes[0];
+    const dominioCompleto = partes[1];
+
+    // 2. Validar la parte del usuario (antes del @)
+    if (!usuario || usuario.length === 0) {
+      return "El correo debe tener un usuario antes del @";
+    }
+
+    // No debe iniciar ni terminar con punto
+    if (usuario.startsWith(".") || usuario.endsWith(".")) {
+      return "El usuario no debe iniciar ni terminar con punto";
+    }
+
+    // No debe tener dos puntos seguidos
+    if (usuario.includes("..")) {
+      return "El usuario no debe tener puntos consecutivos";
+    }
+
+    // Solo se permiten letras, números, puntos, guiones y guiones bajos
+    const usuarioValido = /^[a-zA-Z0-9._-]+$/;
+    if (!usuarioValido.test(usuario)) {
+      return "El usuario solo puede contener letras, números, puntos, guiones y guiones bajos";
+    }
+
+    // 3. Validar el dominio (después del @)
+    if (!dominioCompleto || dominioCompleto.length === 0) {
+      return "El correo debe tener un dominio después del @";
+    }
+
+    // 4. Debe existir un "." después del dominio
+    if (!dominioCompleto.includes(".")) {
+      return "El dominio debe contener un punto (ej: gmail.com)";
+    }
+
+    const partesdominio = dominioCompleto.split(".");
+    const dominio = partesdominio.slice(0, -1).join(".");
+    const extension = partesdominio[partesdominio.length - 1];
+
+    // Validar dominio
+    if (!dominio || dominio.length === 0) {
+      return "El dominio no puede estar vacío";
+    }
+
+    // No debe iniciar ni terminar con guion
+    if (dominio.startsWith("-") || dominio.endsWith("-")) {
+      return "El dominio no debe iniciar ni terminar con guion";
+    }
+
+    // 5. Validar la extensión (TLD)
+    if (!extension || extension.length < 2) {
+      return "La extensión del dominio debe tener mínimo 2 caracteres (ej: .com, .ec)";
+    }
+
+    // La extensión no puede tener números ni caracteres especiales
+    const extensionValida = /^[a-zA-Z]+$/;
+    if (!extensionValida.test(extension)) {
+      return "La extensión del dominio solo puede contener letras";
+    }
+
+    return null;
+  };
+
+  const handleEmailChange = (email: string) => {
+    setFormData({
+      ...formData,
+      email: email,
+    });
+
+    const error = validateEmail(email);
+    if (error) {
+      setEmailError(error);
+      // Limpiar el error después de 5 segundos
+      setTimeout(() => {
+        setEmailError("");
+      }, 5000);
+    } else {
+      setEmailError("");
+    }
+  };
+
+  const validateTelefono = (telefono: string): string | null => {
+    // Si el teléfono está vacío, es válido (campo opcional)
+    if (!telefono || telefono.trim() === "") return null;
+
+    // 4. Debe contener únicamente números
+    if (!/^\d+$/.test(telefono)) {
+      return "El teléfono solo puede contener números";
+    }
+
+    // 1. Debe tener exactamente 10 dígitos
+    if (telefono.length < 10) {
+      return "El número debe tener exactamente 10 dígitos";
+    }
+
+    if (telefono.length > 10) {
+      return "El número debe tener exactamente 10 dígitos";
+    }
+
+    // 2. Debe comenzar con "09"
+    if (!telefono.startsWith("09")) {
+      return "El número debe comenzar con 09";
+    }
+
+    // 3. El tercer dígito debe ser entre 5 y 9
+    const tercerDigito = parseInt(telefono[2]);
+    if (tercerDigito < 5 || tercerDigito > 9) {
+      return "El tercer dígito debe ser 5, 6, 7, 8 o 9 (095, 096, 097, 098, 099)";
+    }
+
+    // 5. No puede ser un número repetido o inválido
+    // Verificar si todos los dígitos son iguales
+    if (/^(.)\1+$/.test(telefono)) {
+      return "El número no puede tener todos los dígitos iguales";
+    }
+
+    // Verificar patrones inválidos como 0990000000
+    const ultimosSieteDigitos = telefono.substring(3);
+    if (/^0+$/.test(ultimosSieteDigitos)) {
+      return "El número no es válido";
+    }
+
+    return null;
+  };
+
+  const handleTelefonoChange = (telefono: string) => {
+    // Filtrar solo números
+    const telefonoLimpio = telefono.replace(/\D/g, "");
+
+    setFormData({
+      ...formData,
+      telefono: telefonoLimpio,
+    });
+
+    const error = validateTelefono(telefonoLimpio);
+    if (error) {
+      setTelefonoError(error);
+      // Limpiar el error después de 5 segundos
+      setTimeout(() => {
+        setTelefonoError("");
+      }, 5000);
+    } else {
+      setTelefonoError("");
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validar fecha de nacimiento antes de enviar
+    const fechaError = validateFechaNacimiento(formData.fecha_nacimiento);
+    if (fechaError) {
+      setFechaNacimientoError(fechaError);
+      setTimeout(() => {
+        setFechaNacimientoError("");
+      }, 5000);
+      return;
+    }
+
+    // Validar email antes de enviar (solo si se proporcionó)
+    if (formData.email && formData.email.trim() !== "") {
+      const emailErrorValidation = validateEmail(formData.email);
+      if (emailErrorValidation) {
+        setEmailError(emailErrorValidation);
+        setTimeout(() => {
+          setEmailError("");
+        }, 5000);
+        return;
+      }
+    }
+
+    // Validar teléfono antes de enviar (solo si se proporcionó)
+    if (formData.telefono && formData.telefono.trim() !== "") {
+      const telefonoErrorValidation = validateTelefono(formData.telefono);
+      if (telefonoErrorValidation) {
+        setTelefonoError(telefonoErrorValidation);
+        setTimeout(() => {
+          setTelefonoError("");
+        }, 5000);
+        return;
+      }
+    }
+
     if (
       formData.cedula &&
       formData.nombres &&
@@ -77,7 +348,7 @@ export const ModalRegister = ({
         handleSaveEdit(formData.id, patientData);
       } catch (errors) {
         setFormError(
-          errors instanceof Error ? errors.message : "Error al crear paciente"
+          errors instanceof Error ? errors.message : "Error al crear paciente",
         );
       }
     }
@@ -147,11 +418,16 @@ export const ModalRegister = ({
               </Label>
               <Select
                 value={formData.tipoPaciente}
+                disabled={formData.id !== ""}
                 onValueChange={(value: "general" | "ocupacional") =>
                   setFormData({ ...formData, tipoPaciente: value })
                 }
               >
-                <SelectTrigger className="border-medical-gray-300 focus:border-medical-blue focus:ring-medical-blue/20">
+                <SelectTrigger
+                  className={`border-medical-gray-300 focus:border-medical-blue focus:ring-medical-blue/20 ${
+                    isEdit ? "bg-medical-gray-100" : ""
+                  }`}
+                >
                   <SelectValue placeholder="Seleccionar tipo" />
                 </SelectTrigger>
                 <SelectContent>
@@ -159,6 +435,11 @@ export const ModalRegister = ({
                   <SelectItem value="ocupacional">Ocupacional</SelectItem>
                 </SelectContent>
               </Select>
+              {isEdit && (
+                <p className="text-xs text-medical-gray-500">
+                  El tipo de paciente no puede ser modificado
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -174,7 +455,11 @@ export const ModalRegister = ({
                   setFormData({ ...formData, genero: value })
                 }
               >
-                <SelectTrigger className="border-medical-gray-300 focus:border-medical-blue focus:ring-medical-blue/20">
+                <SelectTrigger
+                  className={`border-medical-gray-300 focus:border-medical-blue focus:ring-medical-blue/20 ${
+                    isEdit ? "bg-medical-gray-100" : ""
+                  }`}
+                >
                   <SelectValue placeholder="Seleccionar género" />
                 </SelectTrigger>
                 <SelectContent>
@@ -235,6 +520,7 @@ export const ModalRegister = ({
               <Input
                 id="fecha_nacimiento"
                 type="date"
+                max={new Date().toISOString().split("T")[0]}
                 value={
                   formData.fecha_nacimiento
                     ? new Date(formData.fecha_nacimiento)
@@ -242,15 +528,17 @@ export const ModalRegister = ({
                         .split("T")[0]
                     : ""
                 }
-                onChange={(e) =>  
-                  setFormData({
-                    ...formData,
-                    fecha_nacimiento: e.target.value,
-                  })
-                }
+                onChange={(e) => handleFechaNacimientoChange(e.target.value)}
                 required
-                className="border-medical-gray-300 focus:border-medical-blue focus:ring-medical-blue/20"
+                className={`border-medical-gray-300 focus:border-medical-blue focus:ring-medical-blue/20 ${
+                  fechaNacimientoError ? "border-red-500" : ""
+                }`}
               />
+              {fechaNacimientoError && (
+                <p className="text-xs text-red-600 animate-fade-in">
+                  {fechaNacimientoError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -266,15 +554,16 @@ export const ModalRegister = ({
                 placeholder="0999999999"
                 maxLength={10}
                 value={formData.telefono}
-                onInput={(e) => {
-                  const input = e.target as HTMLInputElement;
-                  input.value = input.value.replace(/\D/g, "");
-                }}
-                onChange={(e) =>
-                  setFormData({ ...formData, telefono: e.target.value })
-                }
-                className="border-medical-gray-300 focus:border-medical-blue focus:ring-medical-blue/20"
+                onChange={(e) => handleTelefonoChange(e.target.value)}
+                className={`border-medical-gray-300 focus:border-medical-blue focus:ring-medical-blue/20 ${
+                  telefonoError ? "border-red-500" : ""
+                }`}
               />
+              {telefonoError && (
+                <p className="text-xs text-red-600 animate-fade-in">
+                  {telefonoError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -286,14 +575,19 @@ export const ModalRegister = ({
               </Label>
               <Input
                 id="email"
-                type="email"
+                type="text"
                 placeholder="correo@ejemplo.com"
                 value={formData.email}
-                onChange={(e) =>
-                  setFormData({ ...formData, email: e.target.value })
-                }
-                className="border-medical-gray-300 focus:border-medical-blue focus:ring-medical-blue/20"
+                onChange={(e) => handleEmailChange(e.target.value)}
+                className={`border-medical-gray-300 focus:border-medical-blue focus:ring-medical-blue/20 ${
+                  emailError ? "border-red-500" : ""
+                }`}
               />
+              {emailError && (
+                <p className="text-xs text-red-600 animate-fade-in">
+                  {emailError}
+                </p>
+              )}
             </div>
           </div>
 

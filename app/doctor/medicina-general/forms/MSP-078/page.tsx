@@ -23,6 +23,7 @@ import { useCompleteForms } from "@/src/presentation/hooks/useCompleteForms";
 import { Toaster } from "@/components/ui/sonner";
 import { useRouter } from "@/node_modules/next/router";
 import { useRouter as Rout } from "next/navigation";
+import { MSP078DiagnosticRow } from "@/components/MSP078DiagnosticRow";
 
 const CELL = {
   formularioN: "H1",
@@ -452,7 +453,7 @@ function makeEmptyEFR(): Record<string, CP_SP> {
       subregiones.forEach((sub) => {
         o[sub] = "" as CP_SP;
       });
-    }
+    },
   );
 
   return o;
@@ -491,7 +492,7 @@ function isoToDate(iso?: string) {
 function setDate(
   ws: ExcelJS.Worksheet,
   addr: string | undefined,
-  iso?: string
+  iso?: string,
 ) {
   if (!addr) return;
   const dt = isoToDate(iso);
@@ -549,11 +550,11 @@ async function exportToExcel(formData: MedicalRetiroFormData) {
 
   set(
     CELL.accidentesTrabajo_SI,
-    formData.accidentesTrabajo === "SI" ? "X" : ""
+    formData.accidentesTrabajo === "SI" ? "X" : "",
   );
   set(
     CELL.accidentesTrabajo_NO,
-    formData.accidentesTrabajo === "NO" ? "X" : ""
+    formData.accidentesTrabajo === "NO" ? "X" : "",
   );
 
   set(CELL.accidentesTrabajoEspecificar, formData.accidentesTrabajoEspecificar);
@@ -580,7 +581,7 @@ async function exportToExcel(formData: MedicalRetiroFormData) {
   set(CELL.enfermedadesTrabajoFechaAnio, anioEnfermedades);
   set(
     CELL.enfermedadesTrabajoObservacion,
-    formData.enfermedadesTrabajoObservacion
+    formData.enfermedadesTrabajoObservacion,
   );
   set(CELL.enfermedadesComunes, formData.enfermedadesComunes);
 
@@ -625,11 +626,11 @@ async function exportToExcel(formData: MedicalRetiroFormData) {
   function marcarCelda(
     celda: string,
     riesgoEsperado: string,
-    riesgos: Record<string, { checked: boolean; detalle: string }>
+    riesgos: Record<string, { checked: boolean; detalle: string }>,
   ) {
     const encontrado = Object.entries(riesgos || {}).some(
       ([nombreRiesgo, datos]) =>
-        datos.checked && nombreRiesgo === riesgoEsperado
+        datos.checked && nombreRiesgo === riesgoEsperado,
     );
 
     set(celda, encontrado ? "X" : "");
@@ -638,118 +639,118 @@ async function exportToExcel(formData: MedicalRetiroFormData) {
   marcarCelda(
     CELL.mecanicoInstalaciones,
     "Atrapamiento en instalaciones",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoObjetos,
     "Atrapamiento por o entre objetos",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoMaquinaria,
     "Atrapamiento por vuelco de maquinaria o vehículos",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoGolpes,
     "Atropello o  golpes por vehículos",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoCaida,
     "Caída de objetos",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoPersonas,
     "Caídas de personas al mismo  nivel",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoInmoviles,
     "Choque contra objetos inmóviles",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoMoviles,
     "Choque contra objetos móviles",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoFragmentos,
     "Proyección de fragmentos o partículas",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoHerramientas,
     "Golpes/cortes por objetos y/o herramientas",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoPisada,
     "Pisada sobre objetos",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoDistintoNivel,
     "Caídas de personas a distinto nivel",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoInflamables,
     "Manejo de productos inflamables",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoExplosivos,
     "Manejo de Explosivos",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoDerrumbamiento,
     "Desplome o derrumbamiento",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
   marcarCelda(
     CELL.mecanicoAgresion,
     "Agresión física",
-    formData.riesgosMecanicos
+    formData.riesgosMecanicos,
   );
 
   marcarCelda(
     CELL.fisicoCalor,
     "Temperaturas extremas (Calor)",
-    formData.riesgosFisicos
+    formData.riesgosFisicos,
   );
   marcarCelda(
     CELL.fisicoFrio,
     "Temperaturas extremas (Frío)",
-    formData.riesgosFisicos
+    formData.riesgosFisicos,
   );
   marcarCelda(
     CELL.fisicoTermicos,
     "Contactos térmicos",
-    formData.riesgosFisicos
+    formData.riesgosFisicos,
   );
   marcarCelda(
     CELL.fisicoDirectos,
     "Eléctricos directos",
-    formData.riesgosFisicos
+    formData.riesgosFisicos,
   );
   marcarCelda(
     CELL.fisicoIndirectos,
     "Eléctricos indirectos",
-    formData.riesgosFisicos
+    formData.riesgosFisicos,
   );
   marcarCelda(
     CELL.fisicoIonizantes,
     "Rad. ionizantes",
-    formData.riesgosFisicos
+    formData.riesgosFisicos,
   );
   marcarCelda(
     CELL.fisicoNoIonizante,
     "Rad. no ionizante",
-    formData.riesgosFisicos
+    formData.riesgosFisicos,
   );
   marcarCelda(CELL.fisicoRuido, "Ruido", formData.riesgosFisicos);
   marcarCelda(CELL.fisicoVibraciones, "Vibraciones", formData.riesgosFisicos);
@@ -763,27 +764,27 @@ async function exportToExcel(formData: MedicalRetiroFormData) {
   marcarCelda(
     CELL.quimicoSolidos,
     "Aerosoles sólidos",
-    formData.riesgosQuimicos
+    formData.riesgosQuimicos,
   );
   marcarCelda(
     CELL.quimicoLiquidos,
     "Aerosoles líquidos",
-    formData.riesgosQuimicos
+    formData.riesgosQuimicos,
   );
   marcarCelda(
     CELL.quimicoToxicas,
     "Exposición a sustancias nocivas o tóxicas",
-    formData.riesgosQuimicos
+    formData.riesgosQuimicos,
   );
   marcarCelda(
     CELL.quimicoCorrosivas,
     "Contactos con sustancias cáusticas y/o corrosivas",
-    formData.riesgosQuimicos
+    formData.riesgosQuimicos,
   );
   marcarCelda(
     CELL.quimicoParticulado,
     "Material particulado",
-    formData.riesgosQuimicos
+    formData.riesgosQuimicos,
   );
   marcarCelda(CELL.quimicoNieblas, "Nieblas", formData.riesgosQuimicos);
   marcarCelda(CELL.quimicoHumos, "Humus", formData.riesgosQuimicos);
@@ -792,152 +793,144 @@ async function exportToExcel(formData: MedicalRetiroFormData) {
   marcarCelda(
     CELL.biologicoVirus,
     "Exposición a virus",
-    formData.riesgosBiologicos
+    formData.riesgosBiologicos,
   );
   marcarCelda(
     CELL.biologicoBacterias,
     "Exposición a bacterias",
-    formData.riesgosBiologicos
+    formData.riesgosBiologicos,
   );
   marcarCelda(CELL.biologicoParasitos, "Parásitos", formData.riesgosBiologicos);
   marcarCelda(
     CELL.biologicoHongos,
     "Exposición a hongos",
-    formData.riesgosBiologicos
+    formData.riesgosBiologicos,
   );
   marcarCelda(
     CELL.biologicoOrganicos,
     "Exposición a derivados orgánicos",
-    formData.riesgosBiologicos
+    formData.riesgosBiologicos,
   );
   marcarCelda(
     CELL.biologicoVectores,
     "Exposición a vectores",
-    formData.riesgosBiologicos
+    formData.riesgosBiologicos,
   );
   marcarCelda(
     CELL.biologicoSelvaticos,
     "Exposición a animales selváticos: tarántulas, serpientes",
-    formData.riesgosBiologicos
+    formData.riesgosBiologicos,
   );
   marcarCelda(
     CELL.biologicoContaminados,
     "Exposición a alimentos contaminados",
-    formData.riesgosBiologicos
+    formData.riesgosBiologicos,
   );
   marcarCelda(CELL.biologicoOtros, "Otros B.", formData.riesgosBiologicos);
 
   marcarCelda(
     CELL.ergonomicoDisenio,
     "Diseño del puesto de trabajo",
-    formData.riesgosErgonomicos
+    formData.riesgosErgonomicos,
   );
   marcarCelda(
     CELL.ergonomicoTension,
     "Sobre esfuerzo físico/sobre tensión",
-    formData.riesgosErgonomicos
+    formData.riesgosErgonomicos,
   );
   marcarCelda(
     CELL.ergonomicoFisica,
     "Sobrecarga física",
-    formData.riesgosErgonomicos
+    formData.riesgosErgonomicos,
   );
   marcarCelda(
     CELL.ergonomicoCargas,
     "Manejo manual de cargas",
-    formData.riesgosErgonomicos
+    formData.riesgosErgonomicos,
   );
   marcarCelda(
     CELL.ergonomicoForzadas,
     "Posturas forzadas",
-    formData.riesgosErgonomicos
+    formData.riesgosErgonomicos,
   );
   marcarCelda(
     CELL.ergonomicoRepetitivos,
     "Movimientos repetitivos",
-    formData.riesgosErgonomicos
+    formData.riesgosErgonomicos,
   );
   marcarCelda(
     CELL.ergonomicoAcustico,
     "Disconfort acústico",
-    formData.riesgosErgonomicos
+    formData.riesgosErgonomicos,
   );
   marcarCelda(
     CELL.ergonomicoTermico,
     "Disconfort térmico",
-    formData.riesgosErgonomicos
+    formData.riesgosErgonomicos,
   );
   marcarCelda(
     CELL.ergonomicoLuminico,
     "Disconfort lumínico",
-    formData.riesgosErgonomicos
+    formData.riesgosErgonomicos,
   );
-  marcarCelda(
-    CELL.ergonomicoOtros,
-    "Otros E.",
-    formData.riesgosErgonomicos
-  );
+  marcarCelda(CELL.ergonomicoOtros, "Otros E.", formData.riesgosErgonomicos);
 
   marcarCelda(
     CELL.psicosocialMental,
     "Carga mental",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
   marcarCelda(
     CELL.psicosocialPublico,
     "Atención al público",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
   marcarCelda(
     CELL.psicosocialMonotonias,
     "Monotonías",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
   marcarCelda(
     CELL.psicosocialLaboral,
     "Sobrecarga laboral",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
   marcarCelda(
     CELL.psicosocialAutonomia,
     "Autonomía",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
   marcarCelda(
     CELL.psicosocialRotativos,
     "Turnos rotativos",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
   marcarCelda(
     CELL.psicosocialInterpersonales,
     "Relaciones interpesonales",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
   marcarCelda(
     CELL.psicosocialAcoso,
     "Acoso laboral",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
   marcarCelda(
     CELL.psicosocialTrabajo,
     "Organización del trabajo",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
   marcarCelda(
     CELL.psicosocialDistribucion,
     "Distribución del trabajo",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
   marcarCelda(
     CELL.psicosocialResponsabilidad,
     "Alta responsabilidad",
-    formData.riesgosPsicosociales
+    formData.riesgosPsicosociales,
   );
-  marcarCelda(
-    CELL.psicosocialOtros,
-    "Otros P.",
-    formData.riesgosPsicosociales
-  );
+  marcarCelda(CELL.psicosocialOtros, "Otros P.", formData.riesgosPsicosociales);
 
   set(CELL.pa, formData.pa);
   set(CELL.temperatura, formData.temperatura);
@@ -953,10 +946,9 @@ async function exportToExcel(formData: MedicalRetiroFormData) {
     celdaCP: string,
     celdaSP: string,
     nombreEFR: string,
-    efr: Record<string, string>
+    efr: Record<string, string>,
   ) {
     const valor = efr[nombreEFR] || "";
-
 
     if (valor === "SP") {
       set(celdaSP, "X");
@@ -974,69 +966,69 @@ async function exportToExcel(formData: MedicalRetiroFormData) {
     CELL.pielCicatrices_CP,
     CELL.pielCicatrices_SP,
     "Cicatrices",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.pielTatuajes_CP,
     CELL.pielTatuajes_SP,
     "Tatuajes",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.pielFaneras_CP,
     CELL.pielFaneras_SP,
     "Piel y Faneras",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(
     CELL.ojosParpados_CP,
     CELL.ojosParpados_SP,
     "Párpados",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.ojosConjuntivas_CP,
     CELL.ojosConjuntivas_SP,
     "Conjuntivas",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.ojosPupilas_CP,
     CELL.ojosPupilas_SP,
     "Pupilas",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.ojosCornea_CP,
     CELL.ojosCornea_SP,
     "Córnea",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.ojoMovilidad_CP,
     CELL.ojoMovilidad_SP,
     "Movilidad",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(
     CELL.oidoAuditivoExterno_CP,
     CELL.oidoAuditivoExterno_SP,
     "Auditivo externo",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.oidoPabellon_CP,
     CELL.oidoPabellon_SP,
     "Pabellón",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.oidoTimpanos_CP,
     CELL.oidoTimpanos_SP,
     "Tímpanos",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(CELL.oroLabios_CP, CELL.oroLabios_SP, "Labios", formData.efr);
@@ -1045,171 +1037,171 @@ async function exportToExcel(formData: MedicalRetiroFormData) {
     CELL.oroFaringe_CP,
     CELL.oroFaringe_SP,
     "Faringe",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.oroAmigdalas_CP,
     CELL.oroAmigdalas_SP,
     "Amígdalas",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.oroDentadura_CP,
     CELL.oroDentadura_SP,
     "Dentadura",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(
     CELL.narizTabique_CP,
     CELL.narizTabique_SP,
     "Tabique",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.narizCornete_CP,
     CELL.narizCornete_SP,
     "Cornetes",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.narizMucosa_CP,
     CELL.narizMucosa_SP,
     "Mucosas",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.narizSenos_CP,
     CELL.narizSenos_SP,
     "Senos paranasales",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(
     CELL.cuelloTiroides_CP,
     CELL.cuelloTiroides_SP,
     "Tiroides/masas",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.cuelloMovilidad_CP,
     CELL.cuelloMovilidad_SP,
     "Movilidad",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.cuelloMamas_CP,
     CELL.cuelloMamas_SP,
     "Mamas",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.cuelloCorazon_CP,
     CELL.cuelloCorazon_SP,
     "Corazón",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(
     CELL.torsoPulmones_CP,
     CELL.torsoPulmones_SP,
     "Pulmones",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.torsoParrilla_CP,
     CELL.torsoParrilla_SP,
     "Parrilla Costal",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(
     CELL.abdomenVisceras_CP,
     CELL.abdomenVisceras_SP,
     "Vísceras",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.abdomenParedAbdominal_CP,
     CELL.abdomenParedAbdominal_SP,
     "Pared abdominal",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.abdomenFlexibilidad_CP,
     CELL.abdomenFlexibilidad_SP,
     "Flexibilidad",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(
     CELL.columnaDesviacion_CP,
     CELL.columnaDesviacion_SP,
     "Desviación",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.columnaDolor_CP,
     CELL.columnaDolor_SP,
     "Dolor",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(
     CELL.pelvisPelvis_CP,
     CELL.pelvisPelvis_SP,
     "Pelvis",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.pelvisGenitales_CP,
     CELL.pelvisGenitales_SP,
     "Genitales",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(
     CELL.extremidadesVascular_CP,
     CELL.extremidadesVascular_SP,
     "Vascular",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.extremidadesMSuperiores_CP,
     CELL.extremidadesMSuperiores_SP,
     "Miembros superiores",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.extremidadesMInferiores_CP,
     CELL.extremidadesMInferiores_SP,
     "Miembros inferiores",
-    formData.efr
+    formData.efr,
   );
 
   llenarCeldaEFR(
     CELL.neurologicoFuerza_CP_SP,
     CELL.neurologicoFuerza_SP,
     "Fuerza",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.neurologicoSensibilidad_CP,
     CELL.neurologicoSensibilidad_SP,
     "Sensibilidad",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.neurologicoMarcha_CP,
     CELL.neurologicoMarcha_SP,
     "Marcha",
-    formData.efr
+    formData.efr,
   );
   llenarCeldaEFR(
     CELL.neurologicoReflejos_CP,
     CELL.neurologicoReflejos_SP,
     "Reflejos",
-    formData.efr
+    formData.efr,
   );
 
   set(CELL.efrObservaciones, formData.efrObservaciones);
@@ -1280,6 +1272,171 @@ async function exportToExcel(formData: MedicalRetiroFormData) {
   URL.revokeObjectURL(url);
 }
 
+// ============================================
+// FUNCIONES DE ANÁLISIS DE SIGNOS VITALES
+// ============================================
+
+const analizarTensionArterial = (ta: string) => {
+  if (!ta || !ta.includes("/")) return null;
+  const [sistolica, diastolica] = ta.split("/").map((v) => parseInt(v.trim()));
+  if (isNaN(sistolica) || isNaN(diastolica)) return null;
+  if (sistolica >= 180 || diastolica >= 120)
+    return { nivel: "crítico", mensaje: "Crisis hipertensiva" };
+  if (sistolica >= 140 || diastolica >= 90)
+    return { nivel: "alto", mensaje: "Hipertensión arterial" };
+  if (sistolica >= 130 || diastolica >= 80)
+    return { nivel: "elevado", mensaje: "Presión arterial elevada" };
+  if (sistolica < 90 || diastolica < 60)
+    return { nivel: "bajo", mensaje: "Hipotensión arterial" };
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
+const analizarFrecuenciaCardiaca = (fc: string, edad: string) => {
+  const fcNum = parseInt(fc);
+  if (isNaN(fcNum)) return null;
+  const edadNum = parseInt(edad) || 30;
+  let min = 60,
+    max = 100;
+  if (edadNum < 1) {
+    min = 120;
+    max = 160;
+  } else if (edadNum < 2) {
+    min = 100;
+    max = 150;
+  } else if (edadNum < 6) {
+    min = 90;
+    max = 140;
+  } else if (edadNum < 12) {
+    min = 70;
+    max = 120;
+  } else if (edadNum < 18) {
+    min = 60;
+    max = 105;
+  }
+  if (fcNum > max + 40)
+    return { nivel: "crítico", mensaje: "Taquicardia severa" };
+  if (fcNum > max) return { nivel: "alto", mensaje: "Taquicardia" };
+  if (fcNum < min - 20)
+    return { nivel: "crítico", mensaje: "Bradicardia severa" };
+  if (fcNum < min) return { nivel: "bajo", mensaje: "Bradicardia" };
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
+const analizarFrecuenciaRespiratoria = (fr: string, edad: string) => {
+  const frNum = parseInt(fr);
+  if (isNaN(frNum)) return null;
+  const edadNum = parseInt(edad) || 30;
+  let min = 12,
+    max = 20;
+  if (edadNum < 1) {
+    min = 30;
+    max = 60;
+  } else if (edadNum < 2) {
+    min = 24;
+    max = 40;
+  } else if (edadNum < 6) {
+    min = 20;
+    max = 30;
+  } else if (edadNum < 12) {
+    min = 18;
+    max = 25;
+  }
+  if (frNum > max + 10)
+    return { nivel: "crítico", mensaje: "Taquipnea severa" };
+  if (frNum > max) return { nivel: "alto", mensaje: "Taquipnea" };
+  if (frNum < min - 5) return { nivel: "crítico", mensaje: "Bradipnea severa" };
+  if (frNum < min) return { nivel: "bajo", mensaje: "Bradipnea" };
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
+const analizarTemperatura = (temp: string, tipo: "bucal" | "axilar") => {
+  const tempNum = parseFloat(temp);
+  if (isNaN(tempNum)) return null;
+  const min = tipo === "bucal" ? 36.5 : 36.0;
+  const max = tipo === "bucal" ? 37.5 : 37.0;
+  if (tempNum >= 39) return { nivel: "crítico", mensaje: "Fiebre alta" };
+  if (tempNum >= 38) return { nivel: "alto", mensaje: "Fiebre" };
+  if (tempNum > max) return { nivel: "elevado", mensaje: "Febrícula" };
+  if (tempNum < 35) return { nivel: "crítico", mensaje: "Hipotermia" };
+  if (tempNum < min) return { nivel: "bajo", mensaje: "Temperatura baja" };
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
+const analizarSaturacionO2 = (sat: string) => {
+  const satNum = parseInt(sat);
+  if (isNaN(satNum)) return null;
+  if (satNum < 90) return { nivel: "crítico", mensaje: "Hipoxemia severa" };
+  if (satNum < 92) return { nivel: "alto", mensaje: "Hipoxemia moderada" };
+  if (satNum < 95) return { nivel: "elevado", mensaje: "Hipoxemia leve" };
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
+const calcularYAnalizarIMC = (peso: string, talla: string) => {
+  const pesoNum = parseFloat(peso);
+  const tallaNum = parseFloat(talla);
+  if (isNaN(pesoNum) || isNaN(tallaNum) || tallaNum === 0) return null;
+  const tallaM = tallaNum; // Ya está en metros
+  const imc = pesoNum / (tallaM * tallaM);
+  const imcRedondeado = imc.toFixed(1);
+  if (imc < 16)
+    return {
+      valor: imcRedondeado,
+      nivel: "anormal",
+      mensaje: "Delgadez severa",
+    };
+  if (imc < 18.5)
+    return { valor: imcRedondeado, nivel: "anormal", mensaje: "Bajo peso" };
+  if (imc < 25)
+    return { valor: imcRedondeado, nivel: "normal", mensaje: "Peso normal" };
+  if (imc < 27)
+    return {
+      valor: imcRedondeado,
+      nivel: "anormal",
+      mensaje: "Sobrepeso leve",
+    };
+  if (imc < 30)
+    return { valor: imcRedondeado, nivel: "anormal", mensaje: "Sobrepeso" };
+  if (imc < 35)
+    return {
+      valor: imcRedondeado,
+      nivel: "anormal",
+      mensaje: "Obesidad grado I",
+    };
+  if (imc < 40)
+    return {
+      valor: imcRedondeado,
+      nivel: "anormal",
+      mensaje: "Obesidad grado II",
+    };
+  return {
+    valor: imcRedondeado,
+    nivel: "anormal",
+    mensaje: "Obesidad grado III",
+  };
+};
+
+const analizarPerimetroAbdominal = (perimetro: string, sexo: string) => {
+  const perimetroNum = parseFloat(perimetro);
+  if (isNaN(perimetroNum)) return null;
+
+  // Determinar límite según sexo
+  const limite = sexo === "M" ? 94 : sexo === "F" ? 80 : 94; // Por defecto masculino si no se especifica
+  const sexoTexto =
+    sexo === "M" ? "hombres" : sexo === "F" ? "mujeres" : "adultos";
+
+  if (perimetroNum >= limite + 10) {
+    return {
+      nivel: "alto",
+      mensaje: `Obesidad abdominal severa (${sexoTexto})`,
+    };
+  }
+  if (perimetroNum >= limite) {
+    return { nivel: "elevado", mensaje: `Obesidad abdominal (${sexoTexto})` };
+  }
+
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
 export default function MedicalRetiroForm() {
   const searchParams = useSearchParams();
   const params = useParams<{ codigo?: string; cedula?: string }>();
@@ -1297,87 +1454,87 @@ export default function MedicalRetiroForm() {
 
   const [formData, setFormData] = useState<MedicalRetiroFormData>(() => {
     const defaultData = {
-    formularioN: "",
-    institucionSistema: "",
-    codigoCIIU: "",
-    establecimientoSaludEmpresa: "",
-    unicodigo: "",
-    apellidos: "",
-    nombres: "",
-    sexo: "",
-    cedula: "",
-    fechaExamen: new Date().toISOString().split("T")[0],
-    antecedentesPersonales: "",
-    antecedentesFamiliares: "",
-    accidentesTrabajo: "",
-    accidentesTrabajoEspecificar: "",
-    accidentesTrabajoFecha: "",
-    accidentesTrabajoObservacion: "",
-    enfermedades: "",
-    enfermedadesEspecificar: "",
-    enfermedadesTrabajoFecha: "",
-    enfermedadesTrabajoFechaDia: "",
-    enfermedadesTrabajoFechaMes: "",
-    enfermedadesTrabajoFechaAnio: "",
-    enfermedadesTrabajoObservacion: "",
-    enfermedadesComunes: "",
-    tabaco: "",
-    tabacoTiempoConsumo: "",
-    tabacoCantidad: "",
-    tabacoExconsumidor: "",
-    tabacoTiempoAbstinencia: "",
-    alcohol: "",
-    alcoholTiempoConsumo: "",
-    alcoholCantidad: "",
-    alcoholExconsumidor: "",
-    alcoholTiempoAbstinencia: "",
-    otrasDrogas: "",
-    otrasDrogasTiempoConsumo: "",
-    otrasDrogasCantidad: "",
-    otrasDrogasExconsumidor: "",
-    otrasDrogasTiempoAbstinencia: "",
-    actividadFisica: "",
-    actividadFisicaCual: "",
-    actividadFisicaTiempo: "",
-    medicacion: "",
-    medicacionCual: "",
-    medicacionTiempo: "",
-    areaRiesgoUno: "",
-    actividadesRiesgoUno: "",
-    riesgosMecanicos: {},
-    riesgosFisicos: {},
-    riesgosQuimicos: {},
-    riesgosBiologicos: {},
-    areaRiesgoDos: "",
-    actividadesRiesgoDos: "",
-    riesgosErgonomicos: {},
-    riesgosPsocisociales: {},
-    pa: "",
-    temperatura: "",
-    frecuenciaCardiaca: "",
-    saturacionOxigeno: "",
-    frecuenciaRespiratoria: "",
-    peso: "",
-    talla: "",
-    imc: "",
-    perimetroAbdominal: "",
-    efr: makeEmptyEFR(),
-    aptitud: "",
-    fr: "",
-    efrObservaciones: "",
-    examenes: [newExamenRow()],
-    diagnosticos: [newDiagnosticRow()],
-    examenesObservaciones: "",
-    condicionSalida: "",
-    detalleEstadoSalud: "",
-    fechaAtencion: "",
-    horaAtencion: "",
-    profesionalNombres: "",
-    profesionalCodigo: "",
-    thNombreApellido: "",
-    tipoObservacion: "",
-    tipoLimitacion: "",
-  };
+      formularioN: "",
+      institucionSistema: "EP - EMA",
+      codigoCIIU: "4.0",
+      establecimientoSaludEmpresa: "EP - EMA",
+      unicodigo: "34018",
+      apellidos: "",
+      nombres: "",
+      sexo: "",
+      cedula: "",
+      fechaExamen: new Date().toISOString().split("T")[0],
+      antecedentesPersonales: "",
+      antecedentesFamiliares: "",
+      accidentesTrabajo: "",
+      accidentesTrabajoEspecificar: "",
+      accidentesTrabajoFecha: "",
+      accidentesTrabajoObservacion: "",
+      enfermedades: "",
+      enfermedadesEspecificar: "",
+      enfermedadesTrabajoFecha: "",
+      enfermedadesTrabajoFechaDia: "",
+      enfermedadesTrabajoFechaMes: "",
+      enfermedadesTrabajoFechaAnio: "",
+      enfermedadesTrabajoObservacion: "",
+      enfermedadesComunes: "",
+      tabaco: "",
+      tabacoTiempoConsumo: "",
+      tabacoCantidad: "",
+      tabacoExconsumidor: "",
+      tabacoTiempoAbstinencia: "",
+      alcohol: "",
+      alcoholTiempoConsumo: "",
+      alcoholCantidad: "",
+      alcoholExconsumidor: "",
+      alcoholTiempoAbstinencia: "",
+      otrasDrogas: "",
+      otrasDrogasTiempoConsumo: "",
+      otrasDrogasCantidad: "",
+      otrasDrogasExconsumidor: "",
+      otrasDrogasTiempoAbstinencia: "",
+      actividadFisica: "",
+      actividadFisicaCual: "",
+      actividadFisicaTiempo: "",
+      medicacion: "",
+      medicacionCual: "",
+      medicacionTiempo: "",
+      areaRiesgoUno: "",
+      actividadesRiesgoUno: "",
+      riesgosMecanicos: {},
+      riesgosFisicos: {},
+      riesgosQuimicos: {},
+      riesgosBiologicos: {},
+      areaRiesgoDos: "",
+      actividadesRiesgoDos: "",
+      riesgosErgonomicos: {},
+      riesgosPsocisociales: {},
+      pa: "",
+      temperatura: "",
+      frecuenciaCardiaca: "",
+      saturacionOxigeno: "",
+      frecuenciaRespiratoria: "",
+      peso: "",
+      talla: "",
+      imc: "",
+      perimetroAbdominal: "",
+      efr: makeEmptyEFR(),
+      aptitud: "",
+      fr: "",
+      efrObservaciones: "",
+      examenes: [newExamenRow()],
+      diagnosticos: [newDiagnosticRow()],
+      examenesObservaciones: "",
+      condicionSalida: "",
+      detalleEstadoSalud: "",
+      fechaAtencion: "",
+      horaAtencion: "",
+      profesionalNombres: "Martha Lorena Núñez Balladares",
+      profesionalCodigo: "MSP L42 F118 N 352",
+      thNombreApellido: "",
+      tipoObservacion: "",
+      tipoLimitacion: "",
+    };
 
     if (typeof window !== "undefined") {
       try {
@@ -1410,64 +1567,111 @@ export default function MedicalRetiroForm() {
   };
 
   useEffect(() => {
-      if (fetchedRef.current && !idForm) return;
-      fetchedRef.current = true;
+    if (fetchedRef.current && !idForm) return;
+    fetchedRef.current = true;
 
-      (async () => {
-        try {
-          let doctorId: string | undefined =
-            (user as any)?.id ??
-            (() => {
-              try {
-                const raw = localStorage.getItem("userData");
-                if (!raw) return undefined;
-                const u = JSON.parse(raw);
-                return u?.id;
-              } catch {
-                return undefined;
-              }
-            })();
+    (async () => {
+      try {
+        const action = sessionStorage.getItem("action");
+        const patientDataStr = sessionStorage.getItem("patientData");
+        const storedIdForm = sessionStorage.getItem("idForm"); // 👈 AGREGAR
 
-          let patientId: string | undefined;
-          if (cedula || (formData && formData.cedula)) {
-            const paciente = await loadPatientByCedulaWithFormStats(
-              cedula || formData.cedula,
-              "MSP-078",
-              doctorId ?? ""
-            );
-            patientId =
-              paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
+        let doctorId: string | undefined =
+          (user as any)?.id ??
+          (() => {
+            try {
+              const raw = localStorage.getItem("userData");
+              if (!raw) return undefined;
+              const u = JSON.parse(raw);
+              return u?.id;
+            } catch {
+              return undefined;
+            }
+          })();
 
-            setIds({ patientId, doctorId });
+        // SI ES "EDIT", NO LLAMAR A LA API
+        if (storedIdForm || action === "edit") {
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedPatientId = sessionStorage.getItem("patientId");
 
+          if (storedFormData) {
+            const parsedFormData = JSON.parse(storedFormData);
+            setFormData(parsedFormData); // ⚠️ Usa setData() en MSP-014
 
-            if (paciente) {
-              setFormData((prev) => ({
-                ...prev,
-                nombres: paciente.nombres ?? "",
-                apellidos: paciente.apellidos ?? "",
-                cedula: paciente.cedula ?? "",
-                sexo:
-                  paciente.genero === "Masculino"
-                    ? "M"
-                    : paciente.genero === "Femenino"
+            setIds({ patientId: storedPatientId, doctorId });
+          }
+
+          setResolviendoIds(false);
+          return;
+        }
+
+        if (action === "create" && patientDataStr) {
+          try {
+            const patientData = JSON.parse(patientDataStr);
+
+            setIds({ patientId: patientData.id, doctorId });
+
+            setFormData((prev) => ({
+              ...prev,
+              nombres: patientData.nombres ?? "",
+              apellidos: patientData.apellidos ?? "",
+              cedula: patientData.cedula ?? "",
+              sexo:
+                patientData.genero === "Masculino"
+                  ? "M"
+                  : patientData.genero === "Femenino"
                     ? "F"
                     : "",
-                formularioN:
+              formularioN: prev.formularioN || "1",
+            }));
+
+            setResolviendoIds(false);
+            return;
+          } catch (error) {
+            console.error("Error al parsear datos de sessionStorage:", error);
+          }
+        }
+
+        let patientId: string | undefined;
+        if (cedula || (formData && formData.cedula)) {
+          const paciente = await loadPatientByCedulaWithFormStats(
+            cedula || formData.cedula,
+            "MSP-078",
+            doctorId ?? "",
+          );
+
+          patientId =
+            paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
+
+          setIds({ patientId, doctorId });
+
+          if (paciente) {
+            setFormData((prev) => ({
+              ...prev,
+              nombres: paciente.nombres ?? "",
+              apellidos: paciente.apellidos ?? "",
+              cedula: paciente.cedula ?? "",
+              sexo:
+                paciente.genero === "Masculino"
+                  ? "M"
+                  : paciente.genero === "Femenino"
+                    ? "F"
+                    : "",
+              formularioN:
                 prev.formularioN ||
                 (paciente.siguienteNumeroFormulario?.toString() ?? ""),
-              }));
-            }
-          } else {
-            setIds({ patientId: undefined, doctorId });
+            }));
           }
-        } catch (e) {
-          console.error("No se pudieron resolver IDs", e);
-          setIds({});
-        } finally {
-          setResolviendoIds(false);
+        } else {
+          setIds({ patientId: undefined, doctorId });
         }
-      })();
+      } catch (e) {
+        console.error("Error al resolver IDs:", e);
+        setIds({});
+      } finally {
+        setResolviendoIds(false);
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1475,9 +1679,10 @@ export default function MedicalRetiroForm() {
     setFormData((p) => ({ ...p, [key]: value }));
   };
 
-  const handleSelectChange = (key: keyof MedicalRetiroFormData) => (value: string) => {
-    setField(key, value);
-  };
+  const handleSelectChange =
+    (key: keyof MedicalRetiroFormData) => (value: string) => {
+      setField(key, value);
+    };
 
   const handleChange =
     (key: keyof MedicalRetiroFormData) =>
@@ -1503,7 +1708,7 @@ export default function MedicalRetiroForm() {
       setFormData((p) => ({
         ...p,
         examenes: p.examenes.map((r) =>
-          r.id === id ? { ...r, [field]: e.target.value } : r
+          r.id === id ? { ...r, [field]: e.target.value } : r,
         ),
       }));
 
@@ -1525,7 +1730,7 @@ export default function MedicalRetiroForm() {
       setFormData((p) => ({
         ...p,
         diagnosticos: p.diagnosticos.map((r) =>
-          r.id === id ? { ...r, [field]: e.target.value } : r
+          r.id === id ? { ...r, [field]: e.target.value } : r,
         ),
       }));
 
@@ -1562,7 +1767,6 @@ export default function MedicalRetiroForm() {
       file_url: "",
     };
 
-    
     let response;
 
     if (idForm) {
@@ -1579,7 +1783,7 @@ export default function MedicalRetiroForm() {
       handleCancel();
     } else
       toast.error(
-        errorRegisterCompleteForm || "Error al registrar el formulario"
+        errorRegisterCompleteForm || "Error al registrar el formulario",
       );
   };
 
@@ -1621,7 +1825,7 @@ export default function MedicalRetiroForm() {
 
       if (!response) {
         toast.error(
-          errorRegisterCompleteForm || "Error al registrar el formulario"
+          errorRegisterCompleteForm || "Error al registrar el formulario",
         );
         return;
       }
@@ -1991,7 +2195,8 @@ export default function MedicalRetiroForm() {
                   <Label className="text-gray-700 font-medium">TABACO</Label>
                   <Select
                     value={formData.tabaco}
-                    onValueChange={(value) => setField("tabaco", value)}>
+                    onValueChange={(value) => setField("tabaco", value)}
+                  >
                     <SelectTrigger className="border-gray-300 focus:border-green-500">
                       <SelectValue placeholder="Seleccione" />
                     </SelectTrigger>
@@ -2271,7 +2476,7 @@ export default function MedicalRetiroForm() {
           <Card className="border-gray-200 shadow-md bg-white/95 backdrop-blur-sm">
             <CardHeader className="bg-gradient-to-r from-green-100 to-blue-100 border-b border-gray-200">
               <CardTitle className="text-green-800">
-                D. SIGNOS VITALES Y ANTROPOMETRÍA
+                D. RIESGOS IDENTIFICADOS
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6 space-y-4">
@@ -2713,8 +2918,8 @@ export default function MedicalRetiroForm() {
                           <input
                             type="checkbox"
                             checked={
-                              formData.riesgosPsicosociales?.[riesgo]?.checked ||
-                              false
+                              formData.riesgosPsicosociales?.[riesgo]
+                                ?.checked || false
                             }
                             onChange={(e) =>
                               setField("riesgosPsicosociales", {
@@ -2740,8 +2945,8 @@ export default function MedicalRetiroForm() {
                             type="text"
                             placeholder="Detalle..."
                             value={
-                              formData.riesgosPsicosociales?.[riesgo]?.detalle ||
-                              ""
+                              formData.riesgosPsicosociales?.[riesgo]
+                                ?.detalle || ""
                             }
                             onChange={(e) =>
                               setField("riesgosPsicosociales", {
@@ -2768,97 +2973,459 @@ export default function MedicalRetiroForm() {
                 E. SIGNOS VITALES Y ANTROPOMETRÍA
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-6 space-y-4">
+            <CardContent className="pt-6 space-y-6">
+              {/* Primera fila de signos vitales */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-medium">P/A</Label>
+                {/* 1. PRESIÓN ARTERIAL */}
+                <div>
+                  <Label className="text-sm font-medium">
+                    1. PRESIÓN ARTERIAL
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 90-129 / 60-79 mmHg
+                    </span>
+                  </Label>
                   <Input
+                    placeholder="120/80"
                     value={formData.pa}
-                    onChange={handleChange("pa")}
-                    className="border-gray-300 focus:border-green-500"
+                    onChange={(e) =>
+                      setFormData({ ...formData, pa: e.target.value })
+                    }
+                    className={
+                      analizarTensionArterial(formData.pa)?.nivel ===
+                        "crítico" ||
+                      analizarTensionArterial(formData.pa)?.nivel === "alto"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarTensionArterial(formData.pa)?.nivel ===
+                            "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : "border-gray-300 focus:border-green-500"
+                    }
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-medium">
+
+                {/* 2. TEMPERATURA */}
+                <div>
+                  <Label className="text-sm font-medium">
                     2. TEMPERATURA (°C)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 36.0-37.0°C
+                    </span>
                   </Label>
                   <Input
+                    placeholder="36.5"
                     value={formData.temperatura}
-                    onChange={handleChange("temperatura")}
-                    className="border-gray-300 focus:border-green-500"
+                    onChange={(e) =>
+                      setFormData({ ...formData, temperatura: e.target.value })
+                    }
+                    className={
+                      analizarTemperatura(formData.temperatura, "axilar")
+                        ?.nivel === "alto" ||
+                      analizarTemperatura(formData.temperatura, "axilar")
+                        ?.nivel === "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarTemperatura(formData.temperatura, "axilar")
+                              ?.nivel === "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : "border-gray-300 focus:border-green-500"
+                    }
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-medium">
+
+                {/* 3. FRECUENCIA CARDÍACA */}
+                <div>
+                  <Label className="text-sm font-medium">
                     3. FRECUENCIA CARDÍACA (LPM)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Adulto: 60-100 lpm
+                    </span>
                   </Label>
                   <Input
+                    placeholder="75"
                     value={formData.frecuenciaCardiaca}
-                    onChange={handleChange("frecuenciaCardiaca")}
-                    className="border-gray-300 focus:border-green-500"
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        frecuenciaCardiaca: e.target.value,
+                      })
+                    }
+                    className={
+                      analizarFrecuenciaCardiaca(
+                        formData.frecuenciaCardiaca,
+                        "30",
+                      )?.nivel === "alto" ||
+                      analizarFrecuenciaCardiaca(
+                        formData.frecuenciaCardiaca,
+                        "30",
+                      )?.nivel === "bajo" ||
+                      analizarFrecuenciaCardiaca(
+                        formData.frecuenciaCardiaca,
+                        "30",
+                      )?.nivel === "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-gray-300 focus:border-green-500"
+                    }
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-medium">
+
+                {/* 4. SATURACIÓN DE OXÍGENO */}
+                <div>
+                  <Label className="text-sm font-medium">
                     4. SATURACIÓN DE OXÍGENO (%)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: ≥ 95%
+                    </span>
                   </Label>
                   <Input
+                    placeholder="98"
                     value={formData.saturacionOxigeno}
-                    onChange={handleChange("saturacionOxigeno")}
-                    className="border-gray-300 focus:border-green-500"
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        saturacionOxigeno: e.target.value,
+                      })
+                    }
+                    className={
+                      analizarSaturacionO2(formData.saturacionOxigeno)
+                        ?.nivel === "crítico" ||
+                      analizarSaturacionO2(formData.saturacionOxigeno)
+                        ?.nivel === "bajo"
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-gray-300 focus:border-green-500"
+                    }
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-medium">
+
+                {/* 5. FRECUENCIA RESPIRATORIA */}
+                <div>
+                  <Label className="text-sm font-medium">
                     5. FRECUENCIA RESPIRATORIA
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Adulto: 12-20 rpm
+                    </span>
                   </Label>
                   <Input
+                    placeholder="16"
                     value={formData.frecuenciaRespiratoria}
-                    onChange={handleChange("frecuenciaRespiratoria")}
-                    className="border-gray-300 focus:border-green-500"
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        frecuenciaRespiratoria: e.target.value,
+                      })
+                    }
+                    className={
+                      analizarFrecuenciaRespiratoria(
+                        formData.frecuenciaRespiratoria,
+                        "30",
+                      )?.nivel === "alto" ||
+                      analizarFrecuenciaRespiratoria(
+                        formData.frecuenciaRespiratoria,
+                        "30",
+                      )?.nivel === "bajo" ||
+                      analizarFrecuenciaRespiratoria(
+                        formData.frecuenciaRespiratoria,
+                        "30",
+                      )?.nivel === "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-gray-300 focus:border-green-500"
+                    }
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-medium">
+
+                {/* 6. PESO */}
+                <div>
+                  <Label className="text-sm font-medium">
                     6. PESO (Kg)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Para calcular IMC
+                    </span>
                   </Label>
                   <Input
+                    placeholder="70"
                     value={formData.peso}
-                    onChange={handleChange("peso")}
+                    onChange={(e) => {
+                      const newPeso = e.target.value;
+                      const imc = calcularYAnalizarIMC(newPeso, formData.talla);
+                      setFormData({
+                        ...formData,
+                        peso: newPeso,
+                        imc: imc?.valor || formData.imc,
+                      });
+                    }}
                     className="border-gray-300 focus:border-green-500"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-medium">
+
+                {/* 7. TALLA */}
+                <div>
+                  <Label className="text-sm font-medium">
                     7. TALLA (m)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Para calcular IMC
+                    </span>
                   </Label>
                   <Input
+                    placeholder="1.70"
                     value={formData.talla}
-                    onChange={handleChange("talla")}
+                    onChange={(e) => {
+                      const newTalla = e.target.value;
+                      const imc = calcularYAnalizarIMC(formData.peso, newTalla);
+                      setFormData({
+                        ...formData,
+                        talla: newTalla,
+                        imc: imc?.valor || formData.imc,
+                      });
+                    }}
                     className="border-gray-300 focus:border-green-500"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-medium">
+
+                {/* 8. IMC */}
+                <div>
+                  <Label className="text-sm font-medium">
                     8. ÍNDICE DE MASA CORPORAL (I.M.C.)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 18.5-24.9 kg/m²
+                    </span>
                   </Label>
                   <Input
+                    placeholder="Automático"
                     value={formData.imc}
-                    onChange={handleChange("imc")}
-                    className="border-gray-300 focus:border-green-500"
+                    readOnly
+                    className={
+                      calcularYAnalizarIMC(formData.peso, formData.talla)
+                        ?.nivel === "anormal"
+                        ? "bg-gray-100 border-orange-400"
+                        : "bg-gray-100 border-gray-300"
+                    }
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-medium">
+
+                {/* 9. PERÍMETRO ABDOMINAL */}
+                <div>
+                  <Label className="text-sm font-medium">
                     9. PERÍMETRO ABDOMINAL
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Hombres: &lt;94cm, Mujeres: &lt;80cm
+                    </span>
                   </Label>
                   <Input
+                    placeholder="85"
                     value={formData.perimetroAbdominal}
-                    onChange={handleChange("perimetroAbdominal")}
-                    className="border-gray-300 focus:border-green-500"
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        perimetroAbdominal: e.target.value,
+                      })
+                    }
+                    className={
+                      analizarPerimetroAbdominal(
+                        formData.perimetroAbdominal,
+                        formData.sexo,
+                      )?.nivel === "alto"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarPerimetroAbdominal(
+                              formData.perimetroAbdominal,
+                              formData.sexo,
+                            )?.nivel === "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : "border-gray-300 focus:border-green-500"
+                    }
                   />
                 </div>
               </div>
+
+              {/* HALLAZGOS CLÍNICOS */}
+              {(() => {
+                const hallazgos = [];
+
+                const paAnalisis = analizarTensionArterial(formData.pa);
+                if (paAnalisis && paAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (paAnalisis.nivel === "crítico")
+                    termino = "Crisis hipertensiva";
+                  else if (paAnalisis.nivel === "alto")
+                    termino = "Hipertensión arterial";
+                  else if (paAnalisis.nivel === "elevado")
+                    termino = "Presión arterial elevada";
+                  else if (paAnalisis.nivel === "bajo")
+                    termino = "Hipotensión arterial";
+                  hallazgos.push({
+                    termino,
+                    valor: `PA: ${formData.pa} mmHg`,
+                    critico: paAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const tempAnalisis = analizarTemperatura(
+                  formData.temperatura,
+                  "axilar",
+                );
+                if (tempAnalisis && tempAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const tempNum = parseFloat(formData.temperatura);
+                  if (tempAnalisis.nivel === "crítico" && tempNum >= 39)
+                    termino = "Fiebre alta";
+                  else if (tempAnalisis.nivel === "alto") termino = "Fiebre";
+                  else if (tempAnalisis.nivel === "elevado")
+                    termino = "Febrícula";
+                  else if (tempAnalisis.nivel === "crítico" && tempNum < 35)
+                    termino = "Hipotermia";
+                  else if (tempAnalisis.nivel === "bajo")
+                    termino = "Temperatura baja";
+                  if (termino)
+                    hallazgos.push({
+                      termino,
+                      valor: `T°: ${formData.temperatura} °C`,
+                      critico: tempAnalisis.nivel === "crítico",
+                    });
+                }
+
+                const fcAnalisis = analizarFrecuenciaCardiaca(
+                  formData.frecuenciaCardiaca,
+                  "30",
+                );
+                if (fcAnalisis && fcAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const fcNum = parseInt(formData.frecuenciaCardiaca);
+                  if (fcAnalisis.nivel === "crítico" && fcNum > 100)
+                    termino = "Taquicardia severa";
+                  else if (fcAnalisis.nivel === "alto") termino = "Taquicardia";
+                  else if (fcAnalisis.nivel === "crítico" && fcNum < 60)
+                    termino = "Bradicardia severa";
+                  else if (fcAnalisis.nivel === "bajo") termino = "Bradicardia";
+                  else termino = "FC alterada";
+                  hallazgos.push({
+                    termino,
+                    valor: `FC: ${formData.frecuenciaCardiaca} lpm`,
+                    critico: fcAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const frAnalisis = analizarFrecuenciaRespiratoria(
+                  formData.frecuenciaRespiratoria,
+                  "30",
+                );
+                if (frAnalisis && frAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const frNum = parseInt(formData.frecuenciaRespiratoria);
+                  if (frAnalisis.nivel === "crítico" && frNum > 20)
+                    termino = "Taquipnea severa";
+                  else if (frAnalisis.nivel === "alto") termino = "Taquipnea";
+                  else if (frAnalisis.nivel === "crítico" && frNum < 12)
+                    termino = "Bradipnea severa";
+                  else if (frAnalisis.nivel === "bajo") termino = "Bradipnea";
+                  if (termino)
+                    hallazgos.push({
+                      termino,
+                      valor: `FR: ${formData.frecuenciaRespiratoria} rpm`,
+                      critico: frAnalisis.nivel === "crítico",
+                    });
+                }
+
+                const satAnalisis = analizarSaturacionO2(
+                  formData.saturacionOxigeno,
+                );
+                if (satAnalisis && satAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (satAnalisis.nivel === "crítico")
+                    termino = "Hipoxemia severa";
+                  else if (satAnalisis.nivel === "alto")
+                    termino = "Hipoxemia moderada";
+                  else if (satAnalisis.nivel === "elevado")
+                    termino = "Hipoxemia leve";
+                  if (termino)
+                    hallazgos.push({
+                      termino,
+                      valor: `SpO₂: ${formData.saturacionOxigeno}%`,
+                      critico: satAnalisis.nivel === "crítico",
+                    });
+                }
+
+                const imcAnalisis = calcularYAnalizarIMC(
+                  formData.peso,
+                  formData.talla,
+                );
+                if (imcAnalisis && imcAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const imc = parseFloat(imcAnalisis.valor);
+                  if (imc < 16) termino = "Delgadez severa";
+                  else if (imc < 18.5) termino = "Bajo peso";
+                  else if (imc < 27) termino = "Sobrepeso leve";
+                  else if (imc < 30) termino = "Sobrepeso";
+                  else if (imc < 35) termino = "Obesidad grado I";
+                  else if (imc < 40) termino = "Obesidad grado II";
+                  else termino = "Obesidad grado III";
+                  hallazgos.push({
+                    termino,
+                    valor: `IMC: ${imcAnalisis.valor} kg/m²`,
+                    critico: false,
+                  });
+                }
+                // Analizar Perímetro Abdominal
+                const perimetroAnalisis = analizarPerimetroAbdominal(
+                  formData.perimetroAbdominal,
+                  formData.sexo,
+                );
+                if (perimetroAnalisis && perimetroAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const sexoTexto =
+                    formData.sexo === "M"
+                      ? "hombres"
+                      : formData.sexo === "F"
+                        ? "mujeres"
+                        : "";
+                  if (perimetroAnalisis.nivel === "alto") {
+                    termino = sexoTexto
+                      ? `Obesidad abdominal severa (${sexoTexto})`
+                      : "Obesidad abdominal severa";
+                  } else if (perimetroAnalisis.nivel === "elevado") {
+                    termino = sexoTexto
+                      ? `Obesidad abdominal (${sexoTexto})`
+                      : "Obesidad abdominal";
+                  }
+                  if (termino) {
+                    hallazgos.push({
+                      termino,
+                      valor: `Perímetro: ${formData.perimetroAbdominal} cm`,
+                      critico: false,
+                    });
+                  }
+                }
+
+                if (hallazgos.length === 0) return null;
+
+                return (
+                  <div className="mt-4 border border-gray-300 rounded bg-white">
+                    <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-300">
+                      <h4 className="font-semibold text-gray-700 text-sm uppercase tracking-wide">
+                        Hallazgos clínicos en signos vitales
+                      </h4>
+                    </div>
+                    <div className="px-4 py-3">
+                      <ul className="space-y-1.5">
+                        {hallazgos.map((hallazgo, idx) => (
+                          <li key={idx} className="flex items-start text-sm">
+                            <span className="text-gray-500 mr-2 mt-0.5">•</span>
+                            <div className="flex-1">
+                              <span className="text-gray-800 font-medium">
+                                {hallazgo.termino}
+                              </span>
+                              <span className="text-gray-600 ml-2">
+                                ({hallazgo.valor})
+                              </span>
+                              {hallazgo.critico && (
+                                <span className="ml-2 text-xs font-semibold text-red-600 uppercase">
+                                  [Crítico]
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })()}
             </CardContent>
           </Card>
 
@@ -2899,7 +3466,7 @@ export default function MedicalRetiroForm() {
                                   onChange={() =>
                                     setEFR(
                                       region,
-                                      formData.efr[region] === "CP" ? "" : "CP"
+                                      formData.efr[region] === "CP" ? "" : "CP",
                                     )
                                   }
                                 />
@@ -2912,7 +3479,7 @@ export default function MedicalRetiroForm() {
                                   onChange={() =>
                                     setEFR(
                                       region,
-                                      formData.efr[region] === "SP" ? "" : "SP"
+                                      formData.efr[region] === "SP" ? "" : "SP",
                                     )
                                   }
                                 />
@@ -2924,7 +3491,7 @@ export default function MedicalRetiroForm() {
                       ))}
                     </div>
                   </div>
-                )
+                ),
               )}
 
               <div className="space-y-2">
@@ -3039,7 +3606,6 @@ export default function MedicalRetiroForm() {
                   </div>
                   <div className="col-span-1 p-2 text-center">—</div>
                 </div>
-
                 <div className="grid grid-cols-10 bg-green-50 border-b border-gray-200 text-xs font-medium text-gray-600">
                   <div className="col-span-3 p-2"></div>
                   <div className="col-span-1 p-2 text-center">CIE</div>
@@ -3052,78 +3618,75 @@ export default function MedicalRetiroForm() {
                   <div className="col-span-1 p-2 text-center">Def. Control</div>
                   <div className="col-span-1 p-2"></div>
                 </div>
-
                 {formData.diagnosticos.map((row) => (
-                  <div
+                  <MSP078DiagnosticRow
                     key={row.id}
-                    className="grid grid-cols-10 border-b border-gray-100"
-                  >
-                    <div className="col-span-3 p-2">
-                      <Input
-                        value={row.descripcion}
-                        onChange={handleDiagnosticoChange(
-                          row.id,
-                          "descripcion"
-                        )}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.cie}
-                        onChange={handleDiagnosticoChange(row.id, "cie")}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.oit}
-                        onChange={handleDiagnosticoChange(row.id, "oit")}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.presuntivo}
-                        onChange={handleDiagnosticoChange(row.id, "presuntivo")}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.defInicial}
-                        onChange={handleDiagnosticoChange(row.id, "defInicial")}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.defInicialCL}
-                        onChange={handleDiagnosticoChange(
-                          row.id,
-                          "defInicialCL"
-                        )}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2">
-                      <Input
-                        value={row.defControl}
-                        onChange={handleDiagnosticoChange(row.id, "defControl")}
-                        className="border-gray-300 focus:border-green-500"
-                      />
-                    </div>
-                    <div className="col-span-1 p-2 flex items-center justify-center">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="text-red-600"
-                        onClick={() => removeDiagnostico(row.id)}
-                      >
-                        ✕
-                      </Button>
-                    </div>
-                  </div>
+                    descripcion={row.descripcion}
+                    cie={row.cie}
+                    oit={row.oit} // ✅ AGREGADO
+                    presuntivo={row.presuntivo}
+                    defInicial={row.defInicial}
+                    defInicialCL={row.defInicialCL}
+                    defControl={row.defControl}
+                    onDescripcionChange={(value) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        diagnosticos: prev.diagnosticos.map((d) =>
+                          d.id === row.id ? { ...d, descripcion: value } : d,
+                        ),
+                      }));
+                    }}
+                    onCieChange={(value) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        diagnosticos: prev.diagnosticos.map((d) =>
+                          d.id === row.id ? { ...d, cie: value } : d,
+                        ),
+                      }));
+                    }}
+                    onOitChange={(value) => {
+                      // ✅ AGREGADO
+                      setFormData((prev) => ({
+                        ...prev,
+                        diagnosticos: prev.diagnosticos.map((d) =>
+                          d.id === row.id ? { ...d, oit: value } : d,
+                        ),
+                      }));
+                    }}
+                    onPresuntivoChange={(value) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        diagnosticos: prev.diagnosticos.map((d) =>
+                          d.id === row.id ? { ...d, presuntivo: value } : d,
+                        ),
+                      }));
+                    }}
+                    onDefInicialChange={(value) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        diagnosticos: prev.diagnosticos.map((d) =>
+                          d.id === row.id ? { ...d, defInicial: value } : d,
+                        ),
+                      }));
+                    }}
+                    onDefInicialCLChange={(value) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        diagnosticos: prev.diagnosticos.map((d) =>
+                          d.id === row.id ? { ...d, defInicialCL: value } : d,
+                        ),
+                      }));
+                    }}
+                    onDefControlChange={(value) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        diagnosticos: prev.diagnosticos.map((d) =>
+                          d.id === row.id ? { ...d, defControl: value } : d,
+                        ),
+                      }));
+                    }}
+                    onRemove={() => removeDiagnostico(row.id)}
+                  />
                 ))}
               </div>
 

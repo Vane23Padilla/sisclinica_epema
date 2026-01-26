@@ -1,3 +1,5 @@
+// src/infrastructure/di/Container.ts
+
 import { PatientService } from "../../application/services/PatientService";
 import { MedicalFormService } from "../../application/services/MedicalFormService";
 import { AuthService } from "../../application/services/AuthService";
@@ -41,13 +43,27 @@ import { UpdatePatientUseCase } from "@/src/domain/use-cases/patient/UpdatePatie
 import { MySQLFormHistoryRepository } from "../repositories/MySQLFormHistoryRepository";
 
 import { GetFormHistoryUseCase } from "@/src/domain/use-cases/history/GetFormHistoryUseCase";
-
+import { GetRecentAuditLogsUseCase } from "@/src/domain/use-cases/audit/GetRecentAuditLogsUseCase";
 import { FormHistoryService } from "@/src/application/services/FormHistoryService";
 import { UpdateCompleteFormUseCase } from "@/src/domain/use-cases/complete-form/UpdateCompleteFormUseCase";
 import { GetCompleteFormUseCase } from "@/src/domain/use-cases/complete-form/GetCompleteFormUseCase";
 import { GetCompleteByContextUseCase } from "@/src/domain/use-cases/complete-form/GetCompleteByContextUseCase";
 import { SendCodeUseCase } from "@/src/domain/use-cases/auth/SendCodeUseCase";
 import { ResetPasswordUseCase } from "@/src/domain/use-cases/auth/ResetPasswordUseCase";
+
+// ✅ IMPORTS ICD10
+import { MySQLICD10Repository } from "../repositories/MySQLICD10Repository";
+import { GetAllICD10UseCase } from "@/src/domain/use-cases/icd10/GetAllICD10UseCase";
+import { SearchICD10UseCase } from "@/src/domain/use-cases/icd10/SearchICD10UseCase";
+import { GetICD10ByCodeUseCase } from "@/src/domain/use-cases/icd10/GetICD10ByCodeUseCase";
+import { ICD10Service } from "@/src/application/services/ICD10Service";
+
+// ✅ IMPORTS OIT
+import { MySQLOITRepository } from "../repositories/MySQLOITRepository";
+import { GetAllOITUseCase } from "@/src/domain/use-cases/oit/GetAllOITUseCase";
+import { SearchOITUseCase } from "@/src/domain/use-cases/oit/SearchOITUseCase";
+import { GetOITByCodeUseCase } from "@/src/domain/use-cases/oit/GetOITByCodeUseCase";
+import { OITService } from "@/src/application/services/OITService";
 
 export class Container {
   private static instance: Container;
@@ -78,6 +94,12 @@ export class Container {
       new MySQLOdontologyStatisticsRepository();
     const statisticsRepository = new MySQLStatisticsRepository();
     const formHistoryRepository = new MySQLFormHistoryRepository();
+
+    // ✅ ICD10 Repository
+    const icd10Repository = new MySQLICD10Repository();
+
+    // ✅ OIT Repository
+    const oitRepository = new MySQLOITRepository();
 
     // Use Cases
     const createPatientUseCase = new CreatePatientUseCase(patientRepository);
@@ -121,6 +143,9 @@ export class Container {
       statisticsRepository
     );
     const createAuditLogUseCase = new CreateAuditLogUseCase(auditRepository);
+    const getRecentAuditLogsUseCase = new GetRecentAuditLogsUseCase(
+      auditRepository
+    );
 
     const getOdontologyStatisticsUseCase = new GetOdontologyStatisticsUseCase(
       odontologyStatisticsRepository
@@ -132,6 +157,16 @@ export class Container {
     const getFormHistoryUseCase = new GetFormHistoryUseCase(
       formHistoryRepository
     );
+
+    // ✅ ICD10 Use Cases
+    const getAllICD10UseCase = new GetAllICD10UseCase(icd10Repository);
+    const searchICD10UseCase = new SearchICD10UseCase(icd10Repository);
+    const getICD10ByCodeUseCase = new GetICD10ByCodeUseCase(icd10Repository);
+
+    // ✅ OIT Use Cases
+    const getAllOITUseCase = new GetAllOITUseCase(oitRepository);
+    const searchOITUseCase = new SearchOITUseCase(oitRepository);
+    const getOITByCodeUseCase = new GetOITByCodeUseCase(oitRepository);
 
     // Services
     const patientService = new PatientService(
@@ -167,7 +202,10 @@ export class Container {
       getCompleteFormUseCase,
       getCompleteByContextUseCase
     );
-    const auditService = new AuditService(createAuditLogUseCase);
+    const auditService = new AuditService(
+      createAuditLogUseCase,
+      getRecentAuditLogsUseCase
+    );
 
     const odontologyStatisticsService = new OdontologyStatisticsService(
       getOdontologyStatisticsUseCase
@@ -176,6 +214,20 @@ export class Container {
       getMedicalStatisticsUseCase
     );
     const formHistoryService = new FormHistoryService(getFormHistoryUseCase);
+
+    // ✅ ICD10 Service
+    const icd10Service = new ICD10Service(
+      getAllICD10UseCase,
+      searchICD10UseCase,
+      getICD10ByCodeUseCase
+    );
+
+    // ✅ OIT Service
+    const oitService = new OITService(
+      getAllOITUseCase,
+      searchOITUseCase,
+      getOITByCodeUseCase
+    );
 
     // Register services
     this.services.set("PatientService", patientService);
@@ -193,11 +245,17 @@ export class Container {
     this.services.set("MedicalStatisticsService", medicalStatisticsService);
     this.services.set("FormHistoryService", formHistoryService);
 
+    // ✅ Register ICD10 Service
+    this.services.set("ICD10Service", icd10Service);
+
+    // ✅ Register OIT Service
+    this.services.set("OITService", oitService);
+
     // Register repositories for direct access if needed
     this.services.set("PatientRepository", patientRepository);
     this.services.set("MedicalFormRepository", medicalFormRepository);
     this.services.set("UserRepository", userRepository);
-    this.services.set("CompleteFormService", completeFormService);
+    //this.services.set("CompleteFormService", completeFormRepository);
     this.services.set("StatisticsRepository", statisticsRepository);
     this.services.set("AuditRepository", auditRepository);
     this.services.set(
@@ -209,6 +267,12 @@ export class Container {
       medicalStatisticsRepository
     );
     this.services.set("FormHistoryRepository", formHistoryRepository);
+
+    // ✅ Register ICD10 Repository
+    this.services.set("ICD10Repository", icd10Repository);
+
+    // ✅ Register OIT Repository
+    this.services.set("OITRepository", oitRepository);
   }
 
   get<T>(serviceName: string): T {

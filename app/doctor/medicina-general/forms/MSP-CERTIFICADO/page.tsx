@@ -33,7 +33,6 @@ const CELL = {
   dias: "O8",
 
   observaciones: "D12",
-
 } as const;
 
 interface MedicalRetiroFormData {
@@ -61,7 +60,11 @@ function isoToDate(iso?: string) {
   return null;
 }
 
-function setDate(ws: ExcelJS.Worksheet, addr: string | undefined, iso?: string) {
+function setDate(
+  ws: ExcelJS.Worksheet,
+  addr: string | undefined,
+  iso?: string,
+) {
   if (!addr) return;
   const dt = isoToDate(iso);
   const cell = ws.getCell(addr);
@@ -140,6 +143,10 @@ export default function MedicalRetiroForm() {
 
     (async () => {
       try {
+        const action = sessionStorage.getItem("action");
+        const patientDataStr = sessionStorage.getItem("patientData");
+        const storedIdForm = sessionStorage.getItem("idForm"); // 👈 AGREGAR
+
         let doctorId: string | undefined =
           (user as any)?.id ??
           (() => {
@@ -153,6 +160,43 @@ export default function MedicalRetiroForm() {
             }
           })();
 
+        // SI ES "EDIT", NO LLAMAR A LA API
+        if (storedIdForm || action === "edit") {
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedPatientId = sessionStorage.getItem("patientId");
+
+          if (storedFormData) {
+            const parsedFormData = JSON.parse(storedFormData);
+            setFormData(parsedFormData); // ⚠️ Usa setData() en MSP-014
+
+            setIds({ patientId: storedPatientId, doctorId });
+          }
+
+          setResolviendoIds(false);
+          return;
+        }
+
+        // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+        if (action === "create" && patientDataStr) {
+          try {
+            const patientData = JSON.parse(patientDataStr);
+
+            setIds({ patientId: patientData.id, doctorId });
+
+            setFormData((prev) => ({
+              ...prev,
+              nombre: `${patientData.nombres ?? ""} ${patientData.apellidos ?? ""}`,
+              cedula: `${patientData.cedula ?? ""}`,
+            }));
+
+            setResolviendoIds(false);
+            return;
+          } catch (error) {
+            console.error("Error al parsear datos de sessionStorage:", error);
+          }
+        }
+
+        // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
         let patientId: string | undefined;
         if (cedula) {
           const paciente = await loadPatientByCedula(cedula);
@@ -162,8 +206,8 @@ export default function MedicalRetiroForm() {
           if (paciente) {
             setFormData((prev) => ({
               ...prev,
-              nombre: `${paciente.nombres ?? ""} " " ${paciente.apellidos ?? ""}`,
-              cedula:  `${paciente.cedula ?? ""}`,
+              nombre: `${paciente.nombres ?? ""} ${paciente.apellidos ?? ""}`,
+              cedula: `${paciente.cedula ?? ""}`,
             }));
           }
         }
@@ -181,14 +225,13 @@ export default function MedicalRetiroForm() {
 
   const setField = <K extends keyof MedicalRetiroFormData>(
     key: K,
-    value: MedicalRetiroFormData[K]
+    value: MedicalRetiroFormData[K],
   ) => setFormData((p) => ({ ...p, [key]: value }));
 
   const handleChange =
     (key: keyof MedicalRetiroFormData) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setField(key, (e.target as HTMLInputElement).value as any);
-
 
   const { isLoading, registerCompleteForm } = useCompleteForms();
 
@@ -214,7 +257,6 @@ export default function MedicalRetiroForm() {
       data: JSON.stringify(formData),
       file_url: "",
     };
-
 
     const { ok, message, error } = await registerCompleteForm(payload);
 

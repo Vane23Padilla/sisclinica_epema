@@ -19,7 +19,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { FileText, Save, Shield, Trash2, Download, Ban, Loader2 } from "lucide-react";
+import {
+  FileText,
+  Save,
+  Shield,
+  Trash2,
+  Download,
+  Ban,
+  Loader2,
+} from "lucide-react";
 import ExcelJS from "exceljs";
 import { toast } from "sonner";
 import { useSearchParams, useParams } from "next/navigation";
@@ -28,6 +36,168 @@ import { usePatients } from "@/src/presentation/hooks/usePatients";
 import { useAuth } from "@/src/presentation/hooks/useAuth";
 import { Toaster } from "@/components/ui/sonner";
 import { useRouter as Rout } from "next/navigation";
+import { MSP004DiagnosisRow } from "@/components/MSP077DiagnosisRow";
+
+// ============================================
+// FUNCIONES DE ANÁLISIS DE SIGNOS VITALES
+// ============================================
+
+const analizarTensionArterial = (ta: string) => {
+  if (!ta || !ta.includes("/")) return null;
+  const [sistolica, diastolica] = ta.split("/").map((v) => parseInt(v.trim()));
+  if (isNaN(sistolica) || isNaN(diastolica)) return null;
+  if (sistolica >= 180 || diastolica >= 120)
+    return { nivel: "crítico", mensaje: "Crisis hipertensiva" };
+  if (sistolica >= 140 || diastolica >= 90)
+    return { nivel: "alto", mensaje: "Hipertensión arterial" };
+  if (sistolica >= 130 || diastolica >= 80)
+    return { nivel: "elevado", mensaje: "Presión arterial elevada" };
+  if (sistolica < 90 || diastolica < 60)
+    return { nivel: "bajo", mensaje: "Hipotensión arterial" };
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
+const analizarFrecuenciaCardiaca = (fc: string, edad: string) => {
+  const fcNum = parseInt(fc);
+  if (isNaN(fcNum)) return null;
+  const edadNum = parseInt(edad) || 30;
+  let min = 60,
+    max = 100;
+  if (edadNum < 1) {
+    min = 120;
+    max = 160;
+  } else if (edadNum < 2) {
+    min = 100;
+    max = 150;
+  } else if (edadNum < 6) {
+    min = 90;
+    max = 140;
+  } else if (edadNum < 12) {
+    min = 70;
+    max = 120;
+  } else if (edadNum < 18) {
+    min = 60;
+    max = 105;
+  }
+  if (fcNum > max + 40)
+    return { nivel: "crítico", mensaje: "Taquicardia severa" };
+  if (fcNum > max) return { nivel: "alto", mensaje: "Taquicardia" };
+  if (fcNum < min - 20)
+    return { nivel: "crítico", mensaje: "Bradicardia severa" };
+  if (fcNum < min) return { nivel: "bajo", mensaje: "Bradicardia" };
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
+const analizarFrecuenciaRespiratoria = (fr: string, edad: string) => {
+  const frNum = parseInt(fr);
+  if (isNaN(frNum)) return null;
+  const edadNum = parseInt(edad) || 30;
+  let min = 12,
+    max = 20;
+  if (edadNum < 1) {
+    min = 30;
+    max = 60;
+  } else if (edadNum < 2) {
+    min = 24;
+    max = 40;
+  } else if (edadNum < 6) {
+    min = 20;
+    max = 30;
+  } else if (edadNum < 12) {
+    min = 18;
+    max = 25;
+  }
+  if (frNum > max + 10)
+    return { nivel: "crítico", mensaje: "Taquipnea severa" };
+  if (frNum > max) return { nivel: "alto", mensaje: "Taquipnea" };
+  if (frNum < min - 5) return { nivel: "crítico", mensaje: "Bradipnea severa" };
+  if (frNum < min) return { nivel: "bajo", mensaje: "Bradipnea" };
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
+const analizarTemperatura = (temp: string, tipo: "bucal" | "axilar") => {
+  const tempNum = parseFloat(temp);
+  if (isNaN(tempNum)) return null;
+  const min = tipo === "bucal" ? 36.5 : 36.0;
+  const max = tipo === "bucal" ? 37.5 : 37.0;
+  if (tempNum >= 39) return { nivel: "crítico", mensaje: "Fiebre alta" };
+  if (tempNum >= 38) return { nivel: "alto", mensaje: "Fiebre" };
+  if (tempNum > max) return { nivel: "elevado", mensaje: "Febrícula" };
+  if (tempNum < 35) return { nivel: "crítico", mensaje: "Hipotermia" };
+  if (tempNum < min) return { nivel: "bajo", mensaje: "Temperatura baja" };
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
+const analizarSaturacionO2 = (sat: string) => {
+  const satNum = parseInt(sat);
+  if (isNaN(satNum)) return null;
+  if (satNum < 90) return { nivel: "crítico", mensaje: "Hipoxemia severa" };
+  if (satNum < 92) return { nivel: "alto", mensaje: "Hipoxemia moderada" };
+  if (satNum < 95) return { nivel: "elevado", mensaje: "Hipoxemia leve" };
+  return { nivel: "normal", mensaje: "Normal" };
+};
+
+const calcularYAnalizarIMC = (peso: string, talla: string) => {
+  const pesoNum = parseFloat(peso);
+  const tallaNum = parseFloat(talla);
+  if (isNaN(pesoNum) || isNaN(tallaNum) || tallaNum === 0) return null;
+  const tallaM = tallaNum;
+  const imc = pesoNum / (tallaM * tallaM);
+  const imcRedondeado = imc.toFixed(1);
+  if (imc < 16)
+    return {
+      valor: imcRedondeado,
+      nivel: "anormal",
+      mensaje: "Delgadez severa",
+    };
+  if (imc < 18.5)
+    return { valor: imcRedondeado, nivel: "anormal", mensaje: "Bajo peso" };
+  if (imc < 25)
+    return { valor: imcRedondeado, nivel: "normal", mensaje: "Peso normal" };
+  if (imc < 27)
+    return {
+      valor: imcRedondeado,
+      nivel: "anormal",
+      mensaje: "Sobrepeso leve",
+    };
+  if (imc < 30)
+    return { valor: imcRedondeado, nivel: "anormal", mensaje: "Sobrepeso" };
+  if (imc < 35)
+    return {
+      valor: imcRedondeado,
+      nivel: "anormal",
+      mensaje: "Obesidad grado I",
+    };
+  if (imc < 40)
+    return {
+      valor: imcRedondeado,
+      nivel: "anormal",
+      mensaje: "Obesidad grado II",
+    };
+  return {
+    valor: imcRedondeado,
+    nivel: "anormal",
+    mensaje: "Obesidad grado III",
+  };
+};
+
+const analizarPerimetroAbdominal = (perimetro: string, sexo: string) => {
+  const perimetroNum = parseFloat(perimetro);
+  if (isNaN(perimetroNum)) return null;
+  const limite = sexo === "M" ? 94 : sexo === "F" ? 80 : 94;
+  const sexoTexto =
+    sexo === "M" ? "hombres" : sexo === "F" ? "mujeres" : "adultos";
+  if (perimetroNum >= limite + 10) {
+    return {
+      nivel: "alto",
+      mensaje: `Obesidad abdominal severa (${sexoTexto})`,
+    };
+  }
+  if (perimetroNum >= limite) {
+    return { nivel: "elevado", mensaje: `Obesidad abdominal (${sexoTexto})` };
+  }
+  return { nivel: "normal", mensaje: "Normal" };
+};
 
 export default function MedicalHistoryForm() {
   const searchParams = useSearchParams();
@@ -47,9 +217,9 @@ export default function MedicalHistoryForm() {
 
   const [formData, setFormData] = useState<any>(() => {
     const defaultData = {
-      systemInstitution: "",
-      healthEstablishment: "",
-      unicodigo: "",
+      systemInstitution: "EP - EMA",
+      healthEstablishment: "EP - EMA",
+      unicodigo: "34018",
       surnames: "",
       names: "",
       gender: "",
@@ -283,8 +453,8 @@ export default function MedicalHistoryForm() {
 
       attentionDate: "",
       attentionTime: "",
-      professionalName: "",
-      professionalCode: "",
+      professionalName: "Martha Lorena Núñez Balladares",
+      professionalCode: "MSP L42 F118 N 352",
     };
     if (typeof window !== "undefined") {
       try {
@@ -303,7 +473,7 @@ export default function MedicalHistoryForm() {
   });
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value, type } = e.target as HTMLInputElement;
 
@@ -337,7 +507,9 @@ export default function MedicalHistoryForm() {
 
   const updateExam = (id, field, value) => {
     setExams(
-      exams.map((exam) => (exam.id === id ? { ...exam, [field]: value } : exam))
+      exams.map((exam) =>
+        exam.id === id ? { ...exam, [field]: value } : exam,
+      ),
     );
   };
 
@@ -377,7 +549,7 @@ export default function MedicalHistoryForm() {
     setFormData((prev) => ({
       ...prev,
       previousJobs: prev.previousJobs.map((job, i) =>
-        i === index ? { ...job, [field]: value } : job
+        i === index ? { ...job, [field]: value } : job,
       ),
     }));
   };
@@ -411,7 +583,7 @@ export default function MedicalHistoryForm() {
     setFormData((prev) => ({
       ...prev,
       currentRisks: prev.currentRisks.map((risk, i) =>
-        i === index ? { ...risk, [field]: value } : risk
+        i === index ? { ...risk, [field]: value } : risk,
       ),
     }));
   };
@@ -466,7 +638,7 @@ export default function MedicalHistoryForm() {
     } else
       toast.error(
         errorRegisterCompleteForm ||
-          "Error al registrar el formulario de radiografia dental"
+          "Error al registrar el formulario de radiografia dental",
       );
   };
 
@@ -512,7 +684,7 @@ export default function MedicalHistoryForm() {
       if (!response) {
         toast.error(
           errorRegisterCompleteForm ||
-            "Error al registrar el formulario de urgencias"
+            "Error al registrar el formulario de urgencias",
         );
         return;
       }
@@ -554,9 +726,9 @@ export default function MedicalHistoryForm() {
     }
     return "";
   });
-  
+
   const [cedulaInit] = useState<string>(
-    () => searchParams?.get("cedula") || (params as any)?.cedula || ""
+    () => searchParams?.get("cedula") || (params as any)?.cedula || "",
   );
   const resolvedOnceRef = useRef(false);
 
@@ -575,11 +747,17 @@ export default function MedicalHistoryForm() {
     const [, dd, mm, yyyy] = m;
     return `${yyyy}-${mm}-${dd}`;
   };
+
   useEffect(() => {
     if (resolvedOnceRef.current) return;
     resolvedOnceRef.current = true;
+
     const loadFormData = async () => {
       try {
+        const action = sessionStorage.getItem("action");
+        const patientDataStr = sessionStorage.getItem("patientData");
+        const storedIdForm = sessionStorage.getItem("idForm"); // 👈 AGREGAR
+
         let doctorId: string | undefined =
           (user as any)?.id ??
           (() => {
@@ -593,16 +771,93 @@ export default function MedicalHistoryForm() {
             }
           })();
 
+        
+        // SI ES "EDIT", NO LLAMAR A LA API
+        if (storedIdForm || action === "edit") {
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedPatientId = sessionStorage.getItem("patientId");
+
+          if (storedFormData) {
+            const parsedFormData = JSON.parse(storedFormData);
+            setFormData(parsedFormData); // ⚠️ Usa setData() en MSP-014
+
+            setIds({ patientId: storedPatientId, doctorId });
+          }
+
+          setResolviendoIds(false);
+          return;
+        }
+
+        // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+        if (action === "create" && patientDataStr) {
+          try {
+            const patientData = JSON.parse(patientDataStr);
+
+            setIds({ patientId: patientData.id, doctorId });
+
+            setFormData((prev: any) => ({
+              ...prev,
+              ...(formData || {}),
+              names: prev.names || patientData.nombres || "",
+              surnames: prev.surnames || patientData.apellidos || "",
+              idNumber: prev.idNumber || patientData.cedula || "",
+              examDate: prev.examDate || new Date().toISOString().split("T")[0],
+              workAccidentDate:
+                prev.examDate || new Date().toISOString().split("T")[0],
+              gender:
+                prev.gender ||
+                (patientData.genero === "Masculino"
+                  ? "M"
+                  : patientData.genero === "Femenino"
+                    ? "F"
+                    : ""),
+              age: prev.age || calculateAge(patientData.fechaNacimiento || ""),
+              numero: prev.numero || "1",
+              previousJobs: formData?.previousJobs || [
+                {
+                  company: formData?.previousCompany || "",
+                  workTime: formData?.previousWorkTime || "",
+                  activities: formData?.previousActivities || "",
+                  physicalRisk: formData?.previousPhysicalRisk || false,
+                  mechanicalRisk: formData?.previousMechanicalRisk || false,
+                  chemicalRisk: formData?.previousChemicalRisk || false,
+                  biologicalRisk: formData?.previousBiologicalRisk || false,
+                  ergonomicRisk: formData?.previousErgonomicRisk || false,
+                  psychosocialRisk: formData?.previousPsychosocialRisk || false,
+                  preventiveMeasures:
+                    formData?.previousPreventiveMeasures || "",
+                },
+              ],
+              currentRisks: formData?.currentRisks || [
+                {
+                  position: formData?.currentPosition || "",
+                  risks: formData?.currentRisks || "",
+                  preventiveMeasures: formData?.currentPreventiveMeasures || "",
+                },
+              ],
+            }));
+
+            setResolviendoIds(false);
+            return;
+          } catch (error) {
+            console.error("Error al parsear datos de sessionStorage:", error);
+          }
+        }
+
+        // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
         let patientId: string | undefined;
-        const cedulaToUse = formData.cedula || cedulaInit || formData.idNumber; 
+        const cedulaToUse = formData.cedula || cedulaInit || formData.idNumber;
+
         if (cedulaToUse) {
           const paciente = await loadPatientByCedulaWithFormStats(
             cedulaToUse,
             "MSP-077",
-            doctorId ?? ""
+            doctorId ?? "",
           );
+
           patientId =
             paciente?.id ?? paciente?.data?.id ?? paciente?.patient?.id;
+
           if (paciente) {
             setFormData((prev: any) => ({
               ...prev,
@@ -618,11 +873,12 @@ export default function MedicalHistoryForm() {
                 ((paciente?.genero ?? "").toLowerCase().startsWith("m")
                   ? "M"
                   : (paciente?.genero ?? "").toLowerCase().startsWith("f")
-                  ? "F"
-                  : ""),
+                    ? "F"
+                    : ""),
               age: prev.age || calculateAge(paciente?.fechaNacimiento || ""),
-              numero: prev.numero ||
-              (paciente.siguienteNumeroFormulario?.toString() ?? ""),
+              numero:
+                prev.numero ||
+                (paciente.siguienteNumeroFormulario?.toString() ?? ""),
               previousJobs: formData?.previousJobs || [
                 {
                   company: formData?.previousCompany || "",
@@ -648,6 +904,7 @@ export default function MedicalHistoryForm() {
             }));
           }
         }
+
         setIds({ patientId, doctorId });
       } catch (e) {
         console.error("No se pudieron resolver IDs", e);
@@ -1002,7 +1259,7 @@ export default function MedicalHistoryForm() {
       worksheet.getCell("C122").value = formData.examObservations;
 
       worksheet.getCell("B127").value = formData.diagnosis1;
-      if (formData.diagnosis1Type === "CIE") {
+      if (formData.diagnosis1Type === "CIE10") {
         worksheet.getCell("I127").value = formData.diagnosis1Code;
       } else if (formData.diagnosis1Type === "OIT") {
         worksheet.getCell("M127").value = formData.diagnosis1Code;
@@ -1017,7 +1274,7 @@ export default function MedicalHistoryForm() {
         formData.diagnosis1Condition === "DEF. CONTROL" ? "X" : "";
 
       worksheet.getCell("B128").value = formData.diagnosis2;
-      if (formData.diagnosis2Type === "CIE") {
+      if (formData.diagnosis2Type === "CIE10") {
         worksheet.getCell("I128").value = formData.diagnosis2Code;
       } else if (formData.diagnosis2Type === "OIT") {
         worksheet.getCell("M128").value = formData.diagnosis2Code;
@@ -1032,7 +1289,7 @@ export default function MedicalHistoryForm() {
         formData.diagnosis2Condition === "DEF. CONTROL" ? "X" : "";
 
       worksheet.getCell("B129").value = formData.diagnosis3;
-      if (formData.diagnosis3Type === "CIE") {
+      if (formData.diagnosis3Type === "CIE10") {
         worksheet.getCell("I129").value = formData.diagnosis3Code;
       } else if (formData.diagnosis3Type === "OIT") {
         worksheet.getCell("M129").value = formData.diagnosis3Code;
@@ -1047,7 +1304,7 @@ export default function MedicalHistoryForm() {
         formData.diagnosis3Condition === "DEF. CONTROL" ? "X" : "";
 
       worksheet.getCell("B130").value = formData.diagnosis4;
-      if (formData.diagnosis4Type === "CIE") {
+      if (formData.diagnosis4Type === "CIE10") {
         worksheet.getCell("I130").value = formData.diagnosis4Code;
       } else if (formData.diagnosis4Type === "OIT") {
         worksheet.getCell("M130").value = formData.diagnosis4Code;
@@ -1062,7 +1319,7 @@ export default function MedicalHistoryForm() {
         formData.diagnosis4Condition === "DEF. CONTROL" ? "X" : "";
 
       worksheet.getCell("B131").value = formData.diagnosis5;
-      if (formData.diagnosis5Type === "CIE") {
+      if (formData.diagnosis5Type === "CIE10") {
         worksheet.getCell("I131").value = formData.diagnosis5Code;
       } else if (formData.diagnosis5Type === "OIT") {
         worksheet.getCell("M131").value = formData.diagnosis5Code;
@@ -1117,7 +1374,7 @@ export default function MedicalHistoryForm() {
     } catch (error) {
       console.error("Error al exportar a Excel:", error);
       alert(
-        "Ocurrió un error al generar el documento. Por favor, intente nuevamente."
+        "Ocurrió un error al generar el documento. Por favor, intente nuevamente.",
       );
     }
   };
@@ -1327,13 +1584,31 @@ export default function MedicalHistoryForm() {
                 <Label className="text-medical-gray-700 font-medium">
                   2. RELIGIÓN
                 </Label>
-                <Input
-                  type="text"
+                <Select
                   name="religion"
                   value={formData.religion}
-                  onChange={handleChange}
-                  className="border-medical-gray-300 focus:border-medical-green"
-                />
+                  onValueChange={(value) => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      religion: value,
+                    }));
+                  }}
+                >
+                  <SelectTrigger className="border-medical-gray-300 focus:border-medical-green">
+                    <SelectValue placeholder="Seleccionar religión" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Católico">Católico</SelectItem>
+                    <SelectItem value="Cristiano">Cristiano</SelectItem>
+                    <SelectItem value="Musulmán">Musulmán</SelectItem>
+                    <SelectItem value="Judío">Judío</SelectItem>
+                    <SelectItem value="Budista">Budista</SelectItem>
+                    <SelectItem value="Hindú">Hindú</SelectItem>
+                    <SelectItem value="Ateo">Ateo</SelectItem>
+                    <SelectItem value="Agnóstico">Agnóstico</SelectItem>
+                    <SelectItem value="Otra">Otra</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-2">
@@ -2202,7 +2477,7 @@ export default function MedicalHistoryForm() {
                               updatePreviousJob(
                                 index,
                                 risk.id,
-                                e.target.checked
+                                e.target.checked,
                               )
                             }
                             className="text-medical-green focus:ring-medical-green"
@@ -2228,7 +2503,7 @@ export default function MedicalHistoryForm() {
                         updatePreviousJob(
                           index,
                           "preventiveMeasures",
-                          e.target.value
+                          e.target.value,
                         )
                       }
                       className="border-medical-gray-300 focus:border-medical-green min-h-20"
@@ -2324,7 +2599,7 @@ export default function MedicalHistoryForm() {
                         updateCurrentRisk(
                           index,
                           "preventiveMeasures",
-                          e.target.value
+                          e.target.value,
                         )
                       }
                       className="border-medical-gray-300 focus:border-medical-green min-h-24"
@@ -2725,140 +3000,460 @@ export default function MedicalHistoryForm() {
                 J. SIGNOS VITALES Y ANTROPOMETRÍA
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-6">
+            <CardContent className="pt-6 space-y-6">
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-medical-gray-700 font-medium">
+                {/* 1. PRESIÓN ARTERIAL */}
+                <div>
+                  <Label className="text-sm font-medium">
                     1. PRESIÓN ARTERIAL
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 90-129/60-79 mmHg
+                    </span>
                   </Label>
                   <Input
-                    type="text"
-                    name="bloodPressure"
+                    placeholder="120/80"
                     value={formData.bloodPressure}
-                    onChange={handleChange}
-                    className="border-medical-gray-300 focus:border-medical-green"
-                    placeholder="120/80 mmHg"
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        bloodPressure: e.target.value,
+                      })
+                    }
+                    className={
+                      analizarTensionArterial(formData.bloodPressure)?.nivel ===
+                        "crítico" ||
+                      analizarTensionArterial(formData.bloodPressure)?.nivel ===
+                        "alto"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarTensionArterial(formData.bloodPressure)
+                              ?.nivel === "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : "border-medical-gray-300 focus:border-medical-green"
+                    }
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-medical-gray-700 font-medium">
+                {/* 2. TEMPERATURA */}
+                <div>
+                  <Label className="text-sm font-medium">
                     2. TEMPERATURA (°C)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 36.0-37.0°C
+                    </span>
                   </Label>
                   <Input
-                    type="number"
-                    name="temperature"
-                    value={formData.temperature}
-                    onChange={handleChange}
-                    className="border-medical-gray-300 focus:border-medical-green"
                     placeholder="36.5"
-                    step="0.1"
+                    value={formData.temperature}
+                    onChange={(e) =>
+                      setFormData({ ...formData, temperature: e.target.value })
+                    }
+                    className={
+                      analizarTemperatura(formData.temperature, "axilar")
+                        ?.nivel === "alto" ||
+                      analizarTemperatura(formData.temperature, "axilar")
+                        ?.nivel === "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarTemperatura(formData.temperature, "axilar")
+                              ?.nivel === "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : "border-medical-gray-300 focus:border-medical-green"
+                    }
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-medical-gray-700 font-medium">
+                {/* 3. FC (LPM) */}
+                <div>
+                  <Label className="text-sm font-medium">
                     3. FC (LPM)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Adulto: 60-100 lpm
+                    </span>
                   </Label>
                   <Input
-                    type="number"
-                    name="heartRate"
+                    placeholder="75"
                     value={formData.heartRate}
-                    onChange={handleChange}
-                    className="border-medical-gray-300 focus:border-medical-green"
-                    placeholder="72"
+                    onChange={(e) =>
+                      setFormData({ ...formData, heartRate: e.target.value })
+                    }
+                    className={
+                      analizarFrecuenciaCardiaca(formData.heartRate, "30")
+                        ?.nivel === "alto" ||
+                      analizarFrecuenciaCardiaca(formData.heartRate, "30")
+                        ?.nivel === "bajo" ||
+                      analizarFrecuenciaCardiaca(formData.heartRate, "30")
+                        ?.nivel === "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-medical-gray-300 focus:border-medical-green"
+                    }
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-medical-gray-700 font-medium">
+                {/* 4. SAT O₂ (%) */}
+                <div>
+                  <Label className="text-sm font-medium">
                     4. SAT O₂ (%)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: ≥ 95%
+                    </span>
                   </Label>
                   <Input
-                    type="number"
-                    name="oxygenSaturation"
-                    value={formData.oxygenSaturation}
-                    onChange={handleChange}
-                    className="border-medical-gray-300 focus:border-medical-green"
                     placeholder="98"
-                    min="0"
-                    max="100"
+                    value={formData.oxygenSaturation}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        oxygenSaturation: e.target.value,
+                      })
+                    }
+                    className={
+                      analizarSaturacionO2(formData.oxygenSaturation)?.nivel ===
+                        "crítico" ||
+                      analizarSaturacionO2(formData.oxygenSaturation)?.nivel ===
+                        "bajo"
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-medical-gray-300 focus:border-medical-green"
+                    }
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-medical-gray-700 font-medium">
+                {/* 5. FR (RPM) */}
+                <div>
+                  <Label className="text-sm font-medium">
                     5. FR (RPM)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Adulto: 12-20 rpm
+                    </span>
                   </Label>
                   <Input
-                    type="number"
-                    name="respiratoryRate"
-                    value={formData.respiratoryRate}
-                    onChange={handleChange}
-                    className="border-medical-gray-300 focus:border-medical-green"
                     placeholder="16"
+                    value={formData.respiratoryRate}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        respiratoryRate: e.target.value,
+                      })
+                    }
+                    className={
+                      analizarFrecuenciaRespiratoria(
+                        formData.respiratoryRate,
+                        "30",
+                      )?.nivel === "alto" ||
+                      analizarFrecuenciaRespiratoria(
+                        formData.respiratoryRate,
+                        "30",
+                      )?.nivel === "bajo" ||
+                      analizarFrecuenciaRespiratoria(
+                        formData.respiratoryRate,
+                        "30",
+                      )?.nivel === "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-medical-gray-300 focus:border-medical-green"
+                    }
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-medical-gray-700 font-medium">
+                {/* 6. PESO */}
+                <div>
+                  <Label className="text-sm font-medium">
                     6. PESO (kg)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Para calcular IMC
+                    </span>
                   </Label>
                   <Input
-                    type="number"
-                    name="weight"
+                    placeholder="70"
                     value={formData.weight}
-                    onChange={handleChange}
+                    onChange={(e) => {
+                      const newPeso = e.target.value;
+                      const imc = calcularYAnalizarIMC(
+                        newPeso,
+                        formData.height,
+                      );
+                      setFormData({
+                        ...formData,
+                        weight: newPeso,
+                        bmi: imc?.valor || formData.bmi,
+                      });
+                    }}
                     className="border-medical-gray-300 focus:border-medical-green"
-                    placeholder="70.5"
-                    step="0.1"
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-medical-gray-700 font-medium">
+                {/* 7. TALLA */}
+                <div>
+                  <Label className="text-sm font-medium">
                     7. TALLA (m)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Para calcular IMC
+                    </span>
                   </Label>
                   <Input
-                    type="number"
-                    name="height"
+                    placeholder="1.70"
                     value={formData.height}
-                    onChange={handleChange}
+                    onChange={(e) => {
+                      const newTalla = e.target.value;
+                      const imc = calcularYAnalizarIMC(
+                        formData.weight,
+                        newTalla,
+                      );
+                      setFormData({
+                        ...formData,
+                        height: newTalla,
+                        bmi: imc?.valor || formData.bmi,
+                      });
+                    }}
                     className="border-medical-gray-300 focus:border-medical-green"
-                    placeholder="1.75"
-                    step="0.01"
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-medical-gray-700 font-medium">
+                {/* 8. IMC */}
+                <div>
+                  <Label className="text-sm font-medium">
                     8. IMC (kg/m²)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 18.5-24.9 kg/m²
+                    </span>
                   </Label>
                   <Input
-                    type="number"
-                    name="bmi"
+                    placeholder="Automático"
                     value={formData.bmi}
-                    onChange={handleChange}
-                    className="border-medical-gray-300 focus:border-medical-green"
-                    placeholder="23.1"
-                    step="0.1"
+                    readOnly
+                    className={
+                      calcularYAnalizarIMC(formData.weight, formData.height)
+                        ?.nivel === "anormal"
+                        ? "bg-gray-100 border-orange-400"
+                        : "bg-gray-100 border-medical-gray-300"
+                    }
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-medical-gray-700 font-medium">
+                {/* 9. PERÍMETRO ABDOMINAL */}
+                <div>
+                  <Label className="text-sm font-medium">
                     9. PERÍMETRO ABDOMINAL (cm)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Hombres: &lt;94cm, Mujeres: &lt;80cm
+                    </span>
                   </Label>
                   <Input
-                    type="number"
-                    name="abdominalCircumference"
-                    value={formData.abdominalCircumference}
-                    onChange={handleChange}
-                    className="border-medical-gray-300 focus:border-medical-green"
                     placeholder="85"
+                    value={formData.abdominalCircumference}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        abdominalCircumference: e.target.value,
+                      })
+                    }
+                    className={
+                      analizarPerimetroAbdominal(
+                        formData.abdominalCircumference,
+                        formData.gender,
+                      )?.nivel === "alto"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarPerimetroAbdominal(
+                              formData.abdominalCircumference,
+                              formData.gender,
+                            )?.nivel === "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : "border-medical-gray-300 focus:border-medical-green"
+                    }
                   />
                 </div>
               </div>
+
+              {/* HALLAZGOS CLÍNICOS */}
+              {(() => {
+                const hallazgos = [];
+
+                const paAnalisis = analizarTensionArterial(
+                  formData.bloodPressure,
+                );
+                if (paAnalisis && paAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (paAnalisis.nivel === "crítico")
+                    termino = "Crisis hipertensiva";
+                  else if (paAnalisis.nivel === "alto")
+                    termino = "Hipertensión arterial";
+                  else if (paAnalisis.nivel === "elevado")
+                    termino = "Presión arterial elevada";
+                  else if (paAnalisis.nivel === "bajo")
+                    termino = "Hipotensión arterial";
+                  hallazgos.push({
+                    termino,
+                    valor: `PA: ${formData.bloodPressure} mmHg`,
+                    critico: paAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const tempAnalisis = analizarTemperatura(
+                  formData.temperature,
+                  "axilar",
+                );
+                if (tempAnalisis && tempAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const tempNum = parseFloat(formData.temperature);
+                  if (tempAnalisis.nivel === "crítico" && tempNum >= 39)
+                    termino = "Fiebre alta";
+                  else if (tempAnalisis.nivel === "alto") termino = "Fiebre";
+                  else if (tempAnalisis.nivel === "elevado")
+                    termino = "Febrícula";
+                  else if (tempAnalisis.nivel === "crítico" && tempNum < 35)
+                    termino = "Hipotermia";
+                  else if (tempAnalisis.nivel === "bajo")
+                    termino = "Temperatura baja";
+                  if (termino)
+                    hallazgos.push({
+                      termino,
+                      valor: `T°: ${formData.temperature} °C`,
+                      critico: tempAnalisis.nivel === "crítico",
+                    });
+                }
+
+                const fcAnalisis = analizarFrecuenciaCardiaca(
+                  formData.heartRate,
+                  "30",
+                );
+                if (fcAnalisis && fcAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const fcNum = parseInt(formData.heartRate);
+                  if (fcAnalisis.nivel === "crítico" && fcNum > 100)
+                    termino = "Taquicardia severa";
+                  else if (fcAnalisis.nivel === "alto") termino = "Taquicardia";
+                  else if (fcAnalisis.nivel === "crítico" && fcNum < 60)
+                    termino = "Bradicardia severa";
+                  else if (fcAnalisis.nivel === "bajo") termino = "Bradicardia";
+                  else termino = "FC alterada";
+                  hallazgos.push({
+                    termino,
+                    valor: `FC: ${formData.heartRate} lpm`,
+                    critico: fcAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const frAnalisis = analizarFrecuenciaRespiratoria(
+                  formData.respiratoryRate,
+                  "30",
+                );
+                if (frAnalisis && frAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const frNum = parseInt(formData.respiratoryRate);
+                  if (frAnalisis.nivel === "crítico" && frNum > 20)
+                    termino = "Taquipnea severa";
+                  else if (frAnalisis.nivel === "alto") termino = "Taquipnea";
+                  else if (frAnalisis.nivel === "crítico" && frNum < 12)
+                    termino = "Bradipnea severa";
+                  else if (frAnalisis.nivel === "bajo") termino = "Bradipnea";
+                  if (termino)
+                    hallazgos.push({
+                      termino,
+                      valor: `FR: ${formData.respiratoryRate} rpm`,
+                      critico: frAnalisis.nivel === "crítico",
+                    });
+                }
+
+                const satAnalisis = analizarSaturacionO2(
+                  formData.oxygenSaturation,
+                );
+                if (satAnalisis && satAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (satAnalisis.nivel === "crítico")
+                    termino = "Hipoxemia severa";
+                  else if (satAnalisis.nivel === "alto")
+                    termino = "Hipoxemia moderada";
+                  else if (satAnalisis.nivel === "elevado")
+                    termino = "Hipoxemia leve";
+                  if (termino)
+                    hallazgos.push({
+                      termino,
+                      valor: `SpO₂: ${formData.oxygenSaturation}%`,
+                      critico: satAnalisis.nivel === "crítico",
+                    });
+                }
+
+                const imcAnalisis = calcularYAnalizarIMC(
+                  formData.weight,
+                  formData.height,
+                );
+                if (imcAnalisis && imcAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const imc = parseFloat(imcAnalisis.valor);
+                  if (imc < 16) termino = "Delgadez severa";
+                  else if (imc < 18.5) termino = "Bajo peso";
+                  else if (imc < 27) termino = "Sobrepeso leve";
+                  else if (imc < 30) termino = "Sobrepeso";
+                  else if (imc < 35) termino = "Obesidad grado I";
+                  else if (imc < 40) termino = "Obesidad grado II";
+                  else termino = "Obesidad grado III";
+                  hallazgos.push({
+                    termino,
+                    valor: `IMC: ${imcAnalisis.valor} kg/m²`,
+                    critico: false,
+                  });
+                }
+
+                const perimetroAnalisis = analizarPerimetroAbdominal(
+                  formData.abdominalCircumference,
+                  formData.gender,
+                );
+                if (perimetroAnalisis && perimetroAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const sexoTexto =
+                    formData.gender === "M"
+                      ? "hombres"
+                      : formData.gender === "F"
+                        ? "mujeres"
+                        : "";
+                  if (perimetroAnalisis.nivel === "alto") {
+                    termino = sexoTexto
+                      ? `Obesidad abdominal severa (${sexoTexto})`
+                      : "Obesidad abdominal severa";
+                  } else if (perimetroAnalisis.nivel === "elevado") {
+                    termino = sexoTexto
+                      ? `Obesidad abdominal (${sexoTexto})`
+                      : "Obesidad abdominal";
+                  }
+                  if (termino)
+                    hallazgos.push({
+                      termino,
+                      valor: `Perímetro: ${formData.abdominalCircumference} cm`,
+                      critico: false,
+                    });
+                }
+
+                if (hallazgos.length === 0) return null;
+
+                return (
+                  <div className="mt-4 border border-gray-300 rounded bg-white">
+                    <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-300">
+                      <h4 className="font-semibold text-gray-700 text-sm uppercase tracking-wide">
+                        Hallazgos clínicos en signos vitales
+                      </h4>
+                    </div>
+                    <div className="px-4 py-3">
+                      <ul className="space-y-1.5">
+                        {hallazgos.map((hallazgo, idx) => (
+                          <li key={idx} className="flex items-start text-sm">
+                            <span className="text-gray-500 mr-2 mt-0.5">•</span>
+                            <div className="flex-1">
+                              <span className="text-gray-800 font-medium">
+                                {hallazgo.termino}
+                              </span>
+                              <span className="text-gray-600 ml-2">
+                                ({hallazgo.valor})
+                              </span>
+                              {hallazgo.critico && (
+                                <span className="ml-2 text-xs font-semibold text-red-600 uppercase">
+                                  [Crítico]
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })()}
             </CardContent>
           </Card>
 
@@ -4453,345 +5048,160 @@ export default function MedicalHistoryForm() {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr className="bg-white border-b">
-                      <td className="px-4 py-2">
-                        <Input
-                          type="text"
-                          name="diagnosis1"
-                          value={formData.diagnosis1}
-                          onChange={handleChange}
-                          className="border-medical-gray-300"
-                          placeholder="Diagnóstico 1"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Select
-                          value={formData.diagnosis1Type}
-                          onValueChange={(value) =>
-                            setFormData({ ...formData, diagnosis1Type: value })
-                          }
-                        >
-                          <SelectTrigger className="border-medical-gray-300">
-                            <SelectValue placeholder="Seleccionar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="CIE">CIE</SelectItem>
-                            <SelectItem value="OIT">OIT</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td className="px-4 py-2">
-                        <Input
-                          type="text"
-                          name="diagnosis1Code"
-                          value={formData.diagnosis1Code}
-                          onChange={handleChange}
-                          className="border-medical-gray-300"
-                          placeholder="Código"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Select
-                          value={formData.diagnosis1Condition}
-                          onValueChange={(value) =>
-                            setFormData({
-                              ...formData,
-                              diagnosis1Condition: value,
-                            })
-                          }
-                        >
-                          <SelectTrigger className="border-medical-gray-300">
-                            <SelectValue placeholder="Seleccionar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="PRESUNTIVO">
-                              PRESUNTIVO
-                            </SelectItem>
-                            <SelectItem value="DEF. INICIAL">
-                              DEF. INICIAL
-                            </SelectItem>
-                            <SelectItem value="DEF. INICIAL C.L.">
-                              DEF. INICIAL C.L.
-                            </SelectItem>
-                            <SelectItem value="DEF. CONTROL">
-                              DEF. CONTROL
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                    </tr>
+                    {/* DIAGNÓSTICO 1 */}
+                    <MSP004DiagnosisRow
+                      descripcion={formData.diagnosis1}
+                      tipoCodigo={formData.diagnosis1Type}
+                      codigo={formData.diagnosis1Code}
+                      condicion={formData.diagnosis1Condition}
+                      onDescripcionChange={(value) =>
+                        setFormData((prev) => ({ ...prev, diagnosis1: value }))
+                      }
+                      onTipoCodigoChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis1Type: value,
+                        }))
+                      }
+                      onCodigoChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis1Code: value,
+                        }))
+                      }
+                      onCondicionChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis1Condition: value,
+                        }))
+                      }
+                      placeholder="Diagnóstico 1"
+                      bgColor="bg-white"
+                    />
 
-                    <tr className="bg-gray-50 border-b">
-                      <td className="px-4 py-2">
-                        <Input
-                          type="text"
-                          name="diagnosis2"
-                          value={formData.diagnosis2}
-                          onChange={handleChange}
-                          className="border-medical-gray-300"
-                          placeholder="Diagnóstico 2"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Select
-                          value={formData.diagnosis2Type}
-                          onValueChange={(value) =>
-                            setFormData({ ...formData, diagnosis2Type: value })
-                          }
-                        >
-                          <SelectTrigger className="border-medical-gray-300">
-                            <SelectValue placeholder="Seleccionar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="CIE">CIE</SelectItem>
-                            <SelectItem value="OIT">OIT</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td className="px-4 py-2">
-                        <Input
-                          type="text"
-                          name="diagnosis2Code"
-                          value={formData.diagnosis2Code}
-                          onChange={handleChange}
-                          className="border-medical-gray-300"
-                          placeholder="Código"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Select
-                          value={formData.diagnosis2Condition}
-                          onValueChange={(value) =>
-                            setFormData({
-                              ...formData,
-                              diagnosis2Condition: value,
-                            })
-                          }
-                        >
-                          <SelectTrigger className="border-medical-gray-300">
-                            <SelectValue placeholder="Seleccionar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="PRESUNTIVO">
-                              PRESUNTIVO
-                            </SelectItem>
-                            <SelectItem value="DEF. INICIAL">
-                              DEF. INICIAL
-                            </SelectItem>
-                            <SelectItem value="DEF. INICIAL C.L.">
-                              DEF. INICIAL C.L.
-                            </SelectItem>
-                            <SelectItem value="DEF. CONTROL">
-                              DEF. CONTROL
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                    </tr>
+                    {/* DIAGNÓSTICO 2 */}
+                    <MSP004DiagnosisRow
+                      descripcion={formData.diagnosis2}
+                      tipoCodigo={formData.diagnosis2Type}
+                      codigo={formData.diagnosis2Code}
+                      condicion={formData.diagnosis2Condition}
+                      onDescripcionChange={(value) =>
+                        setFormData((prev) => ({ ...prev, diagnosis2: value }))
+                      }
+                      onTipoCodigoChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis2Type: value,
+                        }))
+                      }
+                      onCodigoChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis2Code: value,
+                        }))
+                      }
+                      onCondicionChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis2Condition: value,
+                        }))
+                      }
+                      placeholder="Diagnóstico 2"
+                      bgColor="bg-gray-50"
+                    />
 
-                    <tr className="bg-white border-b">
-                      <td className="px-4 py-2">
-                        <Input
-                          type="text"
-                          name="diagnosis3"
-                          value={formData.diagnosis3}
-                          onChange={handleChange}
-                          className="border-medical-gray-300"
-                          placeholder="Diagnóstico 3"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Select
-                          value={formData.diagnosis3Type}
-                          onValueChange={(value) =>
-                            setFormData({ ...formData, diagnosis3Type: value })
-                          }
-                        >
-                          <SelectTrigger className="border-medical-gray-300">
-                            <SelectValue placeholder="Seleccionar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="CIE">CIE</SelectItem>
-                            <SelectItem value="OIT">OIT</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td className="px-4 py-2">
-                        <Input
-                          type="text"
-                          name="diagnosis3Code"
-                          value={formData.diagnosis3Code}
-                          onChange={handleChange}
-                          className="border-medical-gray-300"
-                          placeholder="Código"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Select
-                          value={formData.diagnosis3Condition}
-                          onValueChange={(value) =>
-                            setFormData({
-                              ...formData,
-                              diagnosis3Condition: value,
-                            })
-                          }
-                        >
-                          <SelectTrigger className="border-medical-gray-300">
-                            <SelectValue placeholder="Seleccionar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="PRESUNTIVO">
-                              PRESUNTIVO
-                            </SelectItem>
-                            <SelectItem value="DEF. INICIAL">
-                              DEF. INICIAL
-                            </SelectItem>
-                            <SelectItem value="DEF. INICIAL C.L.">
-                              DEF. INICIAL C.L.
-                            </SelectItem>
-                            <SelectItem value="DEF. CONTROL">
-                              DEF. CONTROL
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                    </tr>
+                    {/* DIAGNÓSTICO 2 */}
+                    <MSP004DiagnosisRow
+                      descripcion={formData.diagnosis3}
+                      tipoCodigo={formData.diagnosis3Type}
+                      codigo={formData.diagnosis3Code}
+                      condicion={formData.diagnosis3Condition}
+                      onDescripcionChange={(value) =>
+                        setFormData((prev) => ({ ...prev, diagnosis3: value }))
+                      }
+                      onTipoCodigoChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis3Type: value,
+                        }))
+                      }
+                      onCodigoChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis3Code: value,
+                        }))
+                      }
+                      onCondicionChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis3Condition: value,
+                        }))
+                      }
+                      placeholder="Diagnóstico 3"
+                      bgColor="bg-white"
+                    />
 
-                    <tr className="bg-gray-50 border-b">
-                      <td className="px-4 py-2">
-                        <Input
-                          type="text"
-                          name="diagnosis4"
-                          value={formData.diagnosis4}
-                          onChange={handleChange}
-                          className="border-medical-gray-300"
-                          placeholder="Diagnóstico 4"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Select
-                          value={formData.diagnosis4Type}
-                          onValueChange={(value) =>
-                            setFormData({ ...formData, diagnosis4Type: value })
-                          }
-                        >
-                          <SelectTrigger className="border-medical-gray-300">
-                            <SelectValue placeholder="Seleccionar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="CIE">CIE</SelectItem>
-                            <SelectItem value="OIT">OIT</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td className="px-4 py-2">
-                        <Input
-                          type="text"
-                          name="diagnosis4Code"
-                          value={formData.diagnosis4Code}
-                          onChange={handleChange}
-                          className="border-medical-gray-300"
-                          placeholder="Código"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Select
-                          value={formData.diagnosis4Condition}
-                          onValueChange={(value) =>
-                            setFormData({
-                              ...formData,
-                              diagnosis4Condition: value,
-                            })
-                          }
-                        >
-                          <SelectTrigger className="border-medical-gray-300">
-                            <SelectValue placeholder="Seleccionar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="PRESUNTIVO">
-                              PRESUNTIVO
-                            </SelectItem>
-                            <SelectItem value="DEF. INICIAL">
-                              DEF. INICIAL
-                            </SelectItem>
-                            <SelectItem value="DEF. INICIAL C.L.">
-                              DEF. INICIAL C.L.
-                            </SelectItem>
-                            <SelectItem value="DEF. CONTROL">
-                              DEF. CONTROL
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                    </tr>
+                    {/* DIAGNÓSTICO 4 */}
+                    <MSP004DiagnosisRow
+                      descripcion={formData.diagnosis4}
+                      tipoCodigo={formData.diagnosis4Type}
+                      codigo={formData.diagnosis4Code}
+                      condicion={formData.diagnosis4Condition}
+                      onDescripcionChange={(value) =>
+                        setFormData((prev) => ({ ...prev, diagnosis4: value }))
+                      }
+                      onTipoCodigoChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis4Type: value,
+                        }))
+                      }
+                      onCodigoChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis4Code: value,
+                        }))
+                      }
+                      onCondicionChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis4Condition: value,
+                        }))
+                      }
+                      placeholder="Diagnóstico 4"
+                      bgColor="bg-gray-50"
+                    />
 
-                    <tr className="bg-white border-b">
-                      <td className="px-4 py-2">
-                        <Input
-                          type="text"
-                          name="diagnosis5"
-                          value={formData.diagnosis5}
-                          onChange={handleChange}
-                          className="border-medical-gray-300"
-                          placeholder="Diagnóstico 5"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Select
-                          value={formData.diagnosis5Type}
-                          onValueChange={(value) =>
-                            setFormData({ ...formData, diagnosis5Type: value })
-                          }
-                        >
-                          <SelectTrigger className="border-medical-gray-300">
-                            <SelectValue placeholder="Seleccionar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="CIE">CIE</SelectItem>
-                            <SelectItem value="OIT">OIT</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td className="px-4 py-2">
-                        <Input
-                          type="text"
-                          name="diagnosis5Code"
-                          value={formData.diagnosis5Code}
-                          onChange={handleChange}
-                          className="border-medical-gray-300"
-                          placeholder="Código"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Select
-                          value={formData.diagnosis5Condition}
-                          onValueChange={(value) =>
-                            setFormData({
-                              ...formData,
-                              diagnosis5Condition: value,
-                            })
-                          }
-                        >
-                          <SelectTrigger className="border-medical-gray-300">
-                            <SelectValue placeholder="Seleccionar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="PRESUNTIVO">
-                              PRESUNTIVO
-                            </SelectItem>
-                            <SelectItem value="DEF. INICIAL">
-                              DEF. INICIAL
-                            </SelectItem>
-                            <SelectItem value="DEF. INICIAL C.L.">
-                              DEF. INICIAL C.L.
-                            </SelectItem>
-                            <SelectItem value="DEF. CONTROL">
-                              DEF. CONTROL
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                    </tr>
+                    {/* DIAGNÓSTICO 5 */}
+                    <MSP004DiagnosisRow
+                      descripcion={formData.diagnosis5}
+                      tipoCodigo={formData.diagnosis5Type}
+                      codigo={formData.diagnosis5Code}
+                      condicion={formData.diagnosis5Condition}
+                      onDescripcionChange={(value) =>
+                        setFormData((prev) => ({ ...prev, diagnosis5: value }))
+                      }
+                      onTipoCodigoChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis5Type: value,
+                        }))
+                      }
+                      onCodigoChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis5Code: value,
+                        }))
+                      }
+                      onCondicionChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          diagnosis5Condition: value,
+                        }))
+                      }
+                      placeholder="Diagnóstico 5"
+                      bgColor="bg-white"
+                    />
                   </tbody>
                 </table>
               </div>

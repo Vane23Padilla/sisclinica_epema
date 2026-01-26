@@ -21,6 +21,7 @@ import { useAuth } from "@/src/presentation/hooks/useAuth";
 import { useCompleteForms } from "@/src/presentation/hooks/useCompleteForms";
 import { Toaster } from "@/components/ui/sonner";
 import { useRouter as Rout } from "next/navigation";
+import { ICD10DiagnosisField } from "@/components/ICD10DiagnosisField";
 
 const MEDICAL_RECORD_ID = "1";
 const MSP_FORM_ID = "e8607d9d-7edf-11f0-ba51-ca28c7cd5b59";
@@ -170,6 +171,293 @@ export const LESIONES_TOPO = [
   { code: 13, label: "MORDEDURA", color: "#8b5cf6" },
 ] as const;
 
+// ============ FUNCIONES DE ANÁLISIS DE SIGNOS VITALES ============
+
+// Función para analizar tensión arterial
+const analizarTensionArterial = (ta: string) => {
+  if (!ta) return null;
+  const match = ta.match(/(\d+)\/(\d+)/);
+  if (!match) return null;
+
+  const sistolica = parseInt(match[1]);
+  const diastolica = parseInt(match[2]);
+
+  if (sistolica >= 180 || diastolica >= 120) {
+    return {
+      nivel: "crítico",
+      texto: `Presión arterial críticamente elevada (${ta})`,
+      descripcion: "Crisis hipertensiva - Requiere atención inmediata",
+      color: "red",
+    };
+  } else if (sistolica >= 140 || diastolica >= 90) {
+    return {
+      nivel: "alto",
+      texto: `Presión arterial elevada (${ta})`,
+      descripcion: "Por encima del rango normal (>140/90)",
+      color: "orange",
+    };
+  } else if (sistolica >= 130 || diastolica >= 80) {
+    return {
+      nivel: "elevado",
+      texto: `Presión arterial en límite superior (${ta})`,
+      descripcion: "Presión arterial elevada (130-139/80-89)",
+      color: "yellow",
+    };
+  } else if (sistolica < 90 || diastolica < 60) {
+    return {
+      nivel: "bajo",
+      texto: `Presión arterial baja (${ta})`,
+      descripcion: "Hipotensión - Por debajo del rango normal",
+      color: "blue",
+    };
+  }
+  return null;
+};
+
+// Función para analizar frecuencia cardíaca
+const analizarFrecuenciaCardiaca = (fc: string, edad: string) => {
+  if (!fc) return null;
+  const valor = parseInt(fc);
+  if (isNaN(valor)) return null;
+
+  const edadNum = parseInt(edad) || 30;
+
+  // Adultos (>18 años)
+  if (edadNum >= 18) {
+    if (valor > 120) {
+      return {
+        nivel: "crítico",
+        texto: `Frecuencia cardíaca muy elevada (${valor} lpm)`,
+        descripcion: "Taquicardia severa - Requiere evaluación urgente",
+        color: "red",
+      };
+    } else if (valor > 100) {
+      return {
+        nivel: "alto",
+        texto: `Frecuencia cardíaca elevada (${valor} lpm)`,
+        descripcion: "Taquicardia - Por encima del rango normal (60-100 lpm)",
+        color: "orange",
+      };
+    } else if (valor < 50) {
+      return {
+        nivel: "crítico",
+        texto: `Frecuencia cardíaca muy baja (${valor} lpm)`,
+        descripcion: "Bradicardia severa - Requiere evaluación",
+        color: "red",
+      };
+    } else if (valor < 60) {
+      return {
+        nivel: "bajo",
+        texto: `Frecuencia cardíaca baja (${valor} lpm)`,
+        descripcion: "Bradicardia leve - Por debajo del rango normal",
+        color: "blue",
+      };
+    }
+  }
+  // Niños y adolescentes
+  else if (edadNum >= 12) {
+    if (valor > 100 || valor < 60) {
+      return {
+        nivel: "anormal",
+        texto: `FC fuera de rango para edad (${valor} lpm)`,
+        descripcion: `Rango esperado para ${edadNum} años: 60-100 lpm`,
+        color: "orange",
+      };
+    }
+  } else if (edadNum >= 6) {
+    if (valor > 115 || valor < 70) {
+      return {
+        nivel: "anormal",
+        texto: `FC fuera de rango para edad (${valor} lpm)`,
+        descripcion: `Rango esperado para ${edadNum} años: 70-115 lpm`,
+        color: "orange",
+      };
+    }
+  }
+
+  return null;
+};
+
+// Función para analizar frecuencia respiratoria
+const analizarFrecuenciaRespiratoria = (fr: string, edad: string) => {
+  if (!fr) return null;
+  const valor = parseInt(fr);
+  if (isNaN(valor)) return null;
+
+  const edadNum = parseInt(edad) || 30;
+
+  if (edadNum >= 18) {
+    if (valor > 24) {
+      return {
+        nivel: "crítico",
+        texto: `Frecuencia respiratoria muy elevada (${valor} rpm)`,
+        descripcion: "Taquipnea severa - Posible distrés respiratorio",
+        color: "red",
+      };
+    } else if (valor > 20) {
+      return {
+        nivel: "alto",
+        texto: `Frecuencia respiratoria elevada (${valor} rpm)`,
+        descripcion: "Taquipnea - Por encima del rango normal (12-20 rpm)",
+        color: "orange",
+      };
+    } else if (valor < 10) {
+      return {
+        nivel: "crítico",
+        texto: `Frecuencia respiratoria muy baja (${valor} rpm)`,
+        descripcion: "Bradipnea severa - Requiere evaluación urgente",
+        color: "red",
+      };
+    } else if (valor < 12) {
+      return {
+        nivel: "bajo",
+        texto: `Frecuencia respiratoria baja (${valor} rpm)`,
+        descripcion: "Bradipnea - Por debajo del rango normal",
+        color: "blue",
+      };
+    }
+  }
+
+  return null;
+};
+
+// Función para analizar temperatura
+const analizarTemperatura = (temp: string, tipo: "bucal" | "axilar") => {
+  if (!temp) return null;
+  const valor = parseFloat(temp);
+  if (isNaN(valor)) return null;
+
+  const tipoTexto = tipo === "bucal" ? "bucal" : "axilar";
+
+  if (valor >= 39) {
+    return {
+      nivel: "crítico",
+      texto: `Temperatura elevada crítica (${valor}°C ${tipoTexto})`,
+      descripcion: "Fiebre alta - Hipertermia que requiere atención",
+      color: "red",
+    };
+  } else if (valor >= 38) {
+    return {
+      nivel: "alto",
+      texto: `Temperatura elevada (${valor}°C ${tipoTexto})`,
+      descripcion: "Fiebre - Por encima del rango normal",
+      color: "red",
+    };
+  } else if (valor >= 37.5) {
+    return {
+      nivel: "elevado",
+      texto: `Temperatura ligeramente elevada (${valor}°C ${tipoTexto})`,
+      descripcion: "Febrícula - Temperatura subfebril",
+      color: "orange",
+    };
+  } else if (valor < 35) {
+    return {
+      nivel: "crítico",
+      texto: `Temperatura baja (${valor}°C ${tipoTexto})`,
+      descripcion: "Hipotermia - Requiere atención inmediata",
+      color: "blue",
+    };
+  } else if (valor < 36) {
+    return {
+      nivel: "bajo",
+      texto: `Temperatura por debajo del rango (${valor}°C ${tipoTexto})`,
+      descripcion: "Temperatura corporal baja",
+      color: "blue",
+    };
+  }
+
+  return null;
+};
+
+// Función para analizar saturación de oxígeno
+const analizarSaturacionO2 = (satO2: string) => {
+  if (!satO2) return null;
+  const valor = parseInt(satO2);
+  if (isNaN(valor)) return null;
+
+  if (valor < 88) {
+    return {
+      nivel: "crítico",
+      texto: `Saturación de O₂ críticamente baja (${valor}%)`,
+      descripcion: "Hipoxemia severa - Requiere oxigenoterapia urgente",
+      color: "red",
+    };
+  } else if (valor < 92) {
+    return {
+      nivel: "alto",
+      texto: `Saturación de O₂ baja (${valor}%)`,
+      descripcion: "Hipoxemia moderada - Por debajo del rango normal (≥95%)",
+      color: "orange",
+    };
+  } else if (valor < 95) {
+    return {
+      nivel: "elevado",
+      texto: `Saturación de O₂ en límite inferior (${valor}%)`,
+      descripcion: "Hipoxemia leve - Monitoreo recomendado",
+      color: "yellow",
+    };
+  }
+
+  return null;
+};
+
+// Función para calcular y analizar IMC
+const calcularYAnalizarIMC = (peso: string, talla: string) => {
+  if (!peso || !talla) return null;
+
+  const pesoNum = parseFloat(peso);
+  const tallaNum = parseFloat(talla) / 100;
+
+  if (pesoNum <= 0 || tallaNum <= 0 || isNaN(pesoNum) || isNaN(tallaNum))
+    return null;
+
+  const imc = pesoNum / (tallaNum * tallaNum);
+
+  let clasificacion = "";
+  let descripcion = "";
+  let color = "green";
+
+  if (imc < 16) {
+    clasificacion = `IMC muy bajo (${imc.toFixed(1)})`;
+    descripcion = "Delgadez severa - Requiere evaluación nutricional";
+    color = "red";
+  } else if (imc < 18.5) {
+    clasificacion = `IMC bajo (${imc.toFixed(1)})`;
+    descripcion = "Bajo peso - Riesgo nutricional";
+    color = "blue";
+  } else if (imc < 25) {
+    return null; // Peso normal, no mostrar alerta
+  } else if (imc < 27) {
+    clasificacion = `IMC ligeramente elevado (${imc.toFixed(1)})`;
+    descripcion = "Sobrepeso leve";
+    color = "yellow";
+  } else if (imc < 30) {
+    clasificacion = `IMC elevado (${imc.toFixed(1)})`;
+    descripcion = "Sobrepeso - Riesgo para la salud aumentado";
+    color = "orange";
+  } else if (imc < 35) {
+    clasificacion = `IMC muy elevado (${imc.toFixed(1)})`;
+    descripcion = "Obesidad Grado I - Riesgo moderado";
+    color = "orange";
+  } else if (imc < 40) {
+    clasificacion = `IMC críticamente elevado (${imc.toFixed(1)})`;
+    descripcion = "Obesidad Grado II - Alto riesgo";
+    color = "red";
+  } else {
+    clasificacion = `IMC extremadamente elevado (${imc.toFixed(1)})`;
+    descripcion = "Obesidad Grado III (Mórbida) - Riesgo muy alto";
+    color = "red";
+  }
+
+  return {
+    valor: imc.toFixed(1),
+    nivel: "anormal",
+    texto: clasificacion,
+    descripcion: descripcion,
+    color,
+  };
+};
+
 type LesionCode = (typeof LESIONES_TOPO)[number]["code"];
 
 type EstadoCivil = "SOL" | "CAS" | "DIV" | "VIU" | "U-L" | "";
@@ -203,7 +491,7 @@ function isoToDate(iso?: string) {
 function setDate(
   ws: ExcelJS.Worksheet,
   addr: string | undefined,
-  iso?: string
+  iso?: string,
 ) {
   if (!addr) return;
   const cell = ws.getCell(addr);
@@ -224,7 +512,7 @@ function setDate(
 function setTime(
   ws: ExcelJS.Worksheet,
   addr: string | undefined,
-  hhmm?: string
+  hhmm?: string,
 ) {
   if (!addr) return;
   const cell = ws.getCell(addr);
@@ -264,7 +552,7 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
 
 async function renderTopografiaConMarcas(
   baseUrl: string,
-  marcas: { code: number; xPct: number; yPct: number }[]
+  marcas: { code: number; xPct: number; yPct: number }[],
 ): Promise<ArrayBuffer> {
   const img = await loadImage(baseUrl);
   const W = 800;
@@ -299,7 +587,7 @@ async function renderTopografiaConMarcas(
   }
 
   const blob: Blob = await new Promise((resolve) =>
-    canvas.toBlob((b) => resolve(b!), "image/png")
+    canvas.toBlob((b) => resolve(b!), "image/png"),
   );
   return await blob.arrayBuffer();
 }
@@ -373,7 +661,7 @@ function writeTextInMultipleCells(
   startRow: number,
   text: string,
   charsPerCell: number,
-  maxRows: number
+  maxRows: number,
 ) {
   if (!text || !text.trim()) {
     ws.getCell(`${startCol}${startRow}`).value = "";
@@ -381,7 +669,7 @@ function writeTextInMultipleCells(
   }
 
   console.log(
-    `📝 writeTextInMultipleCells: Starting at ${startCol}${startRow}`
+    `📝 writeTextInMultipleCells: Starting at ${startCol}${startRow}`,
   );
   console.log(`📝 Text: "${text}"`);
   console.log(`📝 Chars per cell: ${charsPerCell}, Max rows: ${maxRows}`);
@@ -429,7 +717,7 @@ function writeTextInMultipleCells(
   }
 
   console.log(
-    `📝 Generated ${finalLines.length} lines after respecting Enter keys`
+    `📝 Generated ${finalLines.length} lines after respecting Enter keys`,
   );
 
   // Escribir cada línea en una celda
@@ -451,8 +739,8 @@ function writeTextInMultipleCells(
   console.log(
     `✅ writeTextInMultipleCells: Done! Wrote ${Math.min(
       finalLines.length,
-      maxRows
-    )} lines`
+      maxRows,
+    )} lines`,
   );
 }
 
@@ -510,7 +798,7 @@ async function exportUrgenciasExcel(data: any) {
   mark(
     ws,
     MARKS.cond_ViaAereaLibre,
-    data.condicionLlegada === "VIA_AEREA_LIBRE"
+    data.condicionLlegada === "VIA_AEREA_LIBRE",
   );
 
   // Write motivo de consulta respecting Enter key line breaks - D19 (1 row only)
@@ -632,7 +920,7 @@ async function exportUrgenciasExcel(data: any) {
   try {
     const imgAb = await renderTopografiaConMarcas(
       "/Cuerpo.png",
-      data.lesionesMarcadas
+      data.lesionesMarcadas,
     );
     const imgId = wb.addImage({ buffer: imgAb, extension: "png" });
     ws.addImage(imgId, "B68:E84");
@@ -665,7 +953,7 @@ export default function UrgenciasForm() {
   } = useCompleteForms();
 
   const [cedulaInit] = useState<string>(
-    () => searchParams?.get("cedula") || (params as any)?.cedula || ""
+    () => searchParams?.get("cedula") || (params as any)?.cedula || "",
   );
 
   const [ids, setIds] = useState<{ patientId?: string; doctorId?: string }>({});
@@ -775,7 +1063,7 @@ export default function UrgenciasForm() {
       salidaEst: "",
       diasIncapacidad: "",
       horaSalida: "",
-      medico: "",
+      medico: "Martha Lorena Núñez Balladares",
       lesionCodeSel: 1 as LesionCode,
       lesionesMarcadas: [] as {
         id: string;
@@ -820,6 +1108,10 @@ export default function UrgenciasForm() {
     resolvedOnceRef.current = true;
     const loadPatientData = async () => {
       try {
+        const action = sessionStorage.getItem("action");
+        const patientDataStr = sessionStorage.getItem("patientData");
+        const storedIdForm = sessionStorage.getItem("idForm");
+
         let doctorId: string | undefined =
           (user as any)?.id ??
           (() => {
@@ -833,6 +1125,82 @@ export default function UrgenciasForm() {
             }
           })();
 
+        // SI ES "EDIT", NO LLAMAR A LA API
+        if (storedIdForm || action === "edit") {
+          const storedFormData = sessionStorage.getItem("formData");
+          const storedPatientId = sessionStorage.getItem("patientId");
+
+          if (storedFormData) {
+            const parsedFormData = JSON.parse(storedFormData);
+
+            setData((prev: any) => ({
+              ...prev,
+              ...parsedFormData,
+            }));
+
+            setIds({ patientId: storedPatientId, doctorId });
+          }
+
+          setResolviendoIds(false);
+          return;
+        }
+
+        // SI ES "CREATE" Y HAY DATOS EN SESSIONSTORAGE, USARLOS
+        if (action === "create" && patientDataStr) {
+          try {
+            const patientData = JSON.parse(patientDataStr);
+
+            setIds({ patientId: patientData.id, doctorId });
+
+            setData((prev: any) => ({
+              ...prev,
+              ...(data || {}),
+              numero: prev.numero || "1",
+              nombres: prev.nombres || (patientData.nombres ?? ""),
+              apellPaterno:
+                prev.apellPaterno ||
+                ((patientData.apellidos ?? "").trim().split(/\s+/)[0] ?? ""),
+              apellMaterno:
+                prev.apellMaterno ||
+                (() => {
+                  const parts = (patientData.apellidos ?? "")
+                    .trim()
+                    .split(/\s+/);
+                  return parts.length > 1 ? parts.slice(1).join(" ") : "";
+                })(),
+              cedula: prev.cedula || (patientData.cedula ?? ""),
+              direccion: prev.direccion || (patientData.direccion ?? ""),
+              telefono: prev.telefono || (patientData.telefono ?? ""),
+              sexo:
+                prev.sexo ||
+                (patientData.genero === "Masculino"
+                  ? "M"
+                  : patientData.genero === "Femenino"
+                    ? "F"
+                    : ""),
+              edad:
+                prev.edad ||
+                (() => {
+                  const iso = patientData.fechaNacimiento;
+                  if (!iso) return "";
+                  const d = new Date(iso);
+                  if (Number.isNaN(d.getTime())) return "";
+                  const hoy = new Date();
+                  let e = hoy.getFullYear() - d.getFullYear();
+                  const m = hoy.getMonth() - d.getMonth();
+                  if (m < 0 || (m === 0 && hoy.getDate() < d.getDate())) e--;
+                  return String(Math.max(0, e));
+                })(),
+            }));
+
+            setResolviendoIds(false);
+            return;
+          } catch (error) {
+            console.error("Error al parsear datos de sessionStorage:", error);
+          }
+        }
+
+        // SOLO SI NO HAY DATOS EN SESSIONSTORAGE, LLAMAR A LA API
         let patientId: string | undefined;
         const cedulaToUse = data.cedula || cedulaInit;
 
@@ -840,7 +1208,7 @@ export default function UrgenciasForm() {
           const paciente = await loadPatientByCedulaWithFormStats(
             cedulaToUse,
             "MSP-008",
-            doctorId ?? ""
+            doctorId ?? "",
           );
 
           patientId =
@@ -871,8 +1239,8 @@ export default function UrgenciasForm() {
                 ((paciente?.genero ?? "").toLowerCase().startsWith("m")
                   ? "M"
                   : (paciente?.genero ?? "").toLowerCase().startsWith("f")
-                  ? "F"
-                  : ""),
+                    ? "F"
+                    : ""),
               edad:
                 prev.edad ||
                 (() => {
@@ -973,7 +1341,7 @@ export default function UrgenciasForm() {
     } else
       toast.error(
         errorRegisterCompleteForm ||
-          "Error al registrar el formulario de urgencias"
+          "Error al registrar el formulario de urgencias",
       );
   };
 
@@ -1015,7 +1383,7 @@ export default function UrgenciasForm() {
       if (!response) {
         toast.error(
           errorRegisterCompleteForm ||
-            "Error al registrar el formulario de urgencias"
+            "Error al registrar el formulario de urgencias",
         );
         return;
       }
@@ -1368,12 +1736,26 @@ export default function UrgenciasForm() {
                 </div>
                 <div className="space-y-1">
                   <Label>Grupo RH</Label>
-                  <Input
+                  <Select
                     value={data.grupoRH}
-                    onChange={(e) =>
-                      setData((p: any) => ({ ...p, grupoRH: e.target.value }))
+                    onValueChange={(value) =>
+                      setData((p: any) => ({ ...p, grupoRH: value }))
                     }
-                  />
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Seleccione" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="A+">A+</SelectItem>
+                      <SelectItem value="A-">A−</SelectItem>
+                      <SelectItem value="B+">B+</SelectItem>
+                      <SelectItem value="B-">B−</SelectItem>
+                      <SelectItem value="AB+">AB+</SelectItem>
+                      <SelectItem value="AB-">AB−</SelectItem>
+                      <SelectItem value="O+">O+</SelectItem>
+                      <SelectItem value="O-">O−</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>
@@ -1698,170 +2080,776 @@ export default function UrgenciasForm() {
             <div className="px-4 py-3 bg-gradient-to-r from-green-100 to-blue-100 border-b border-gray-200 rounded-t-lg">
               <p className="text-green-800 font-semibold">6. SIGNOS VITALES</p>
             </div>
-            <div className="p-4 space-y-4">
+            <div className="p-4 space-y-6">
+              {/* Primera fila de signos vitales */}
               <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
+                {/* Tensión Arterial */}
                 <div>
-                  <Label>Tensión Arterial</Label>
+                  <Label className="text-sm font-medium">
+                    Tensión Arterial
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 90-129 / 60-79
+                    </span>
+                  </Label>
                   <Input
+                    placeholder="120/80"
                     value={data.ta}
                     onChange={(e) =>
                       setData((p: any) => ({ ...p, ta: e.target.value }))
                     }
+                    className={
+                      analizarTensionArterial(data.ta)?.nivel === "crítico" ||
+                      analizarTensionArterial(data.ta)?.nivel === "alto"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarTensionArterial(data.ta)?.nivel === "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : ""
+                    }
                   />
                 </div>
+
+                {/* Frecuencia Cardíaca */}
                 <div>
-                  <Label>F. Cardíaca</Label>
+                  <Label className="text-sm font-medium">
+                    F. Cardíaca (lpm)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Adulto: 60-100
+                    </span>
+                  </Label>
                   <Input
+                    placeholder="75"
                     value={data.fc}
                     onChange={(e) =>
                       setData((p: any) => ({ ...p, fc: e.target.value }))
                     }
+                    className={
+                      analizarFrecuenciaCardiaca(data.fc, data.edad)?.nivel ===
+                        "alto" ||
+                      analizarFrecuenciaCardiaca(data.fc, data.edad)?.nivel ===
+                        "bajo" ||
+                      analizarFrecuenciaCardiaca(data.fc, data.edad)?.nivel ===
+                        "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : ""
+                    }
                   />
                 </div>
+
+                {/* Frecuencia Respiratoria */}
                 <div>
-                  <Label>F. Respiratoria</Label>
+                  <Label className="text-sm font-medium">
+                    F. Respiratoria (rpm)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Adulto: 12-20
+                    </span>
+                  </Label>
                   <Input
+                    placeholder="16"
                     value={data.fr}
                     onChange={(e) =>
                       setData((p: any) => ({ ...p, fr: e.target.value }))
                     }
+                    className={
+                      analizarFrecuenciaRespiratoria(data.fr, data.edad)
+                        ?.nivel === "alto" ||
+                      analizarFrecuenciaRespiratoria(data.fr, data.edad)
+                        ?.nivel === "bajo" ||
+                      analizarFrecuenciaRespiratoria(data.fr, data.edad)
+                        ?.nivel === "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : ""
+                    }
                   />
                 </div>
+
+                {/* Temperatura Bucal */}
                 <div>
-                  <Label>Temp. Bucal</Label>
+                  <Label className="text-sm font-medium">
+                    Temp. Bucal (°C)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 36.5-37.5
+                    </span>
+                  </Label>
                   <Input
+                    placeholder="36.8"
                     value={data.tb}
                     onChange={(e) =>
                       setData((p: any) => ({ ...p, tb: e.target.value }))
                     }
+                    className={
+                      analizarTemperatura(data.tb, "bucal")?.nivel === "alto" ||
+                      analizarTemperatura(data.tb, "bucal")?.nivel === "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarTemperatura(data.tb, "bucal")?.nivel ===
+                            "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : ""
+                    }
                   />
                 </div>
+
+                {/* Temperatura Axilar */}
                 <div>
-                  <Label>Temp. Axilar</Label>
+                  <Label className="text-sm font-medium">
+                    Temp. Axilar (°C)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 36.0-37.0
+                    </span>
+                  </Label>
                   <Input
+                    placeholder="36.5"
                     value={data.tax}
                     onChange={(e) =>
                       setData((p: any) => ({ ...p, tax: e.target.value }))
                     }
+                    className={
+                      analizarTemperatura(data.tax, "axilar")?.nivel ===
+                        "alto" ||
+                      analizarTemperatura(data.tax, "axilar")?.nivel ===
+                        "crítico"
+                        ? "border-red-400 focus:border-red-500"
+                        : analizarTemperatura(data.tax, "axilar")?.nivel ===
+                            "elevado"
+                          ? "border-yellow-400 focus:border-yellow-500"
+                          : ""
+                    }
                   />
                 </div>
+
+                {/* Peso */}
                 <div>
-                  <Label>Peso</Label>
+                  <Label className="text-sm font-medium">
+                    Peso (kg)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Para calcular IMC
+                    </span>
+                  </Label>
                   <Input
+                    placeholder="70"
                     value={data.peso}
-                    onChange={(e) =>
-                      setData((p: any) => ({ ...p, peso: e.target.value }))
-                    }
+                    onChange={(e) => {
+                      const newPeso = e.target.value;
+                      setData((p: any) => {
+                        const imc = calcularYAnalizarIMC(newPeso, p.talla);
+                        return {
+                          ...p,
+                          peso: newPeso,
+                          imc: imc?.valor || p.imc,
+                        };
+                      });
+                    }}
                   />
                 </div>
+
+                {/* Talla */}
                 <div>
-                  <Label>Talla</Label>
+                  <Label className="text-sm font-medium">
+                    Talla (cm)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Para calcular IMC
+                    </span>
+                  </Label>
                   <Input
+                    placeholder="170"
                     value={data.talla}
-                    onChange={(e) =>
-                      setData((p: any) => ({ ...p, talla: e.target.value }))
-                    }
+                    onChange={(e) => {
+                      const newTalla = e.target.value;
+                      setData((p: any) => {
+                        const imc = calcularYAnalizarIMC(p.peso, newTalla);
+                        return {
+                          ...p,
+                          talla: newTalla,
+                          imc: imc?.valor || p.imc,
+                        };
+                      });
+                    }}
                   />
                 </div>
+
+                {/* IMC */}
                 <div>
-                  <Label>IMC</Label>
+                  <Label className="text-sm font-medium">
+                    IMC (kg/m²)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 18.5-24.9
+                    </span>
+                  </Label>
                   <Input
+                    placeholder="Automático"
                     value={data.imc}
-                    onChange={(e) =>
-                      setData((p: any) => ({ ...p, imc: e.target.value }))
+                    readOnly
+                    className={
+                      calcularYAnalizarIMC(data.peso, data.talla)?.nivel ===
+                      "anormal"
+                        ? "bg-gray-100 border-orange-400"
+                        : "bg-gray-100"
                     }
                   />
                 </div>
               </div>
+
+              {/* HALLAZGOS CLÍNICOS - VERSIÓN PROFESIONAL */}
+              {(() => {
+                const hallazgos = [];
+
+                // Analizar cada signo vital
+                const taAnalisis = analizarTensionArterial(data.ta);
+                if (taAnalisis && taAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (taAnalisis.nivel === "crítico")
+                    termino = "Crisis hipertensiva";
+                  else if (taAnalisis.nivel === "alto")
+                    termino = "Hipertensión arterial";
+                  else if (taAnalisis.nivel === "elevado")
+                    termino = "Presión arterial elevada";
+                  else if (taAnalisis.nivel === "bajo")
+                    termino = "Hipotensión arterial";
+                  hallazgos.push({
+                    termino,
+                    valor: `TA: ${data.ta} mmHg`,
+                    critico: taAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const fcAnalisis = analizarFrecuenciaCardiaca(
+                  data.fc,
+                  data.edad,
+                );
+                if (fcAnalisis && fcAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (fcAnalisis.nivel === "crítico" && parseInt(data.fc) > 100)
+                    termino = "Taquicardia severa";
+                  else if (fcAnalisis.nivel === "alto") termino = "Taquicardia";
+                  else if (
+                    fcAnalisis.nivel === "crítico" &&
+                    parseInt(data.fc) < 60
+                  )
+                    termino = "Bradicardia severa";
+                  else if (fcAnalisis.nivel === "bajo") termino = "Bradicardia";
+                  else termino = "FC alterada";
+                  hallazgos.push({
+                    termino,
+                    valor: `FC: ${data.fc} lpm`,
+                    critico: fcAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const frAnalisis = analizarFrecuenciaRespiratoria(
+                  data.fr,
+                  data.edad,
+                );
+                if (frAnalisis && frAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (frAnalisis.nivel === "crítico" && parseInt(data.fr) > 20)
+                    termino = "Taquipnea severa";
+                  else if (frAnalisis.nivel === "alto") termino = "Taquipnea";
+                  else if (
+                    frAnalisis.nivel === "crítico" &&
+                    parseInt(data.fr) < 12
+                  )
+                    termino = "Bradipnea severa";
+                  else if (frAnalisis.nivel === "bajo") termino = "Bradipnea";
+                  hallazgos.push({
+                    termino,
+                    valor: `FR: ${data.fr} rpm`,
+                    critico: frAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const tbAnalisis = analizarTemperatura(data.tb, "bucal");
+                if (tbAnalisis && tbAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  if (
+                    tbAnalisis.nivel === "crítico" &&
+                    parseFloat(data.tb) >= 39
+                  )
+                    termino = "Fiebre alta";
+                  else if (tbAnalisis.nivel === "alto") termino = "Fiebre";
+                  else if (tbAnalisis.nivel === "elevado")
+                    termino = "Febrícula";
+                  else if (
+                    tbAnalisis.nivel === "crítico" &&
+                    parseFloat(data.tb) < 35
+                  )
+                    termino = "Hipotermia";
+                  else if (tbAnalisis.nivel === "bajo")
+                    termino = "Temperatura baja";
+                  hallazgos.push({
+                    termino,
+                    valor: `T°: ${data.tb} °C`,
+                    critico: tbAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const taxAnalisis = analizarTemperatura(data.tax, "axilar");
+                if (
+                  taxAnalisis &&
+                  taxAnalisis.nivel !== "normal" &&
+                  !tbAnalisis
+                ) {
+                  let termino = "";
+                  if (
+                    taxAnalisis.nivel === "crítico" &&
+                    parseFloat(data.tax) >= 39
+                  )
+                    termino = "Fiebre alta";
+                  else if (taxAnalisis.nivel === "alto") termino = "Fiebre";
+                  else if (taxAnalisis.nivel === "elevado")
+                    termino = "Febrícula";
+                  else if (
+                    taxAnalisis.nivel === "crítico" &&
+                    parseFloat(data.tax) < 35
+                  )
+                    termino = "Hipotermia";
+                  else if (taxAnalisis.nivel === "bajo")
+                    termino = "Temperatura baja";
+                  hallazgos.push({
+                    termino,
+                    valor: `T°: ${data.tax} °C`,
+                    critico: taxAnalisis.nivel === "crítico",
+                  });
+                }
+
+                const imcAnalisis = calcularYAnalizarIMC(data.peso, data.talla);
+                if (imcAnalisis && imcAnalisis.nivel !== "normal") {
+                  let termino = "";
+                  const imc = parseFloat(imcAnalisis.valor);
+                  if (imc < 16) termino = "Delgadez severa";
+                  else if (imc < 18.5) termino = "Bajo peso";
+                  else if (imc < 27) termino = "Sobrepeso leve";
+                  else if (imc < 30) termino = "Sobrepeso";
+                  else if (imc < 35) termino = "Obesidad grado I";
+                  else if (imc < 40) termino = "Obesidad grado II";
+                  else termino = "Obesidad grado III";
+                  hallazgos.push({
+                    termino,
+                    valor: `IMC: ${imcAnalisis.valor} kg/m²`,
+                    critico: false,
+                  });
+                }
+
+                if (hallazgos.length === 0) return null;
+
+                return (
+                  <div className="mt-4 border border-gray-300 rounded bg-white">
+                    {/* Header */}
+                    <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-300">
+                      <h4 className="font-semibold text-gray-700 text-sm uppercase tracking-wide">
+                        Hallazgos clínicos en signos vitales
+                      </h4>
+                    </div>
+
+                    {/* Lista de hallazgos */}
+                    <div className="px-4 py-3">
+                      <ul className="space-y-1.5">
+                        {hallazgos.map((hallazgo, idx) => (
+                          <li key={idx} className="flex items-start text-sm">
+                            <span className="text-gray-500 mr-2 mt-0.5">•</span>
+                            <div className="flex-1">
+                              <span className="text-gray-800 font-medium">
+                                {hallazgo.termino}
+                              </span>
+                              <span className="text-gray-600 ml-2">
+                                ({hallazgo.valor})
+                              </span>
+                              {hallazgo.critico && (
+                                <span className="ml-2 text-xs font-semibold text-red-600 uppercase">
+                                  [Crítico]
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Segunda fila - Glasgow y otros */}
+              {/* Segunda fila - Glasgow y otros */}
+              {/* Segunda fila - Glasgow y otros */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="md:col-span-4">
-                  <h3 className="text-lg font-semibold">Glasgow</h3>
+                  <h3 className="text-lg font-semibold text-gray-800">
+                    Escala de Glasgow
+                  </h3>
                 </div>
+
+                {/* Ocular */}
                 <div>
-                  <Label>Ocular</Label>
+                  <Label className="text-sm font-medium">
+                    Ocular
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Rango: 1-4
+                    </span>
+                  </Label>
                   <Input
+                    type="number"
+                    min="1"
+                    max="4"
                     value={data.glasgowOcular}
-                    onChange={(e) =>
-                      setData((p: any) => ({
-                        ...p,
-                        glasgowOcular: e.target.value,
-                      }))
+                    onChange={(e) => {
+                      const valor = e.target.value;
+                      // Solo permitir números del 1 al 4 o vacío
+                      if (
+                        valor === "" ||
+                        (parseInt(valor) >= 1 && parseInt(valor) <= 4)
+                      ) {
+                        setData((p: any) => {
+                          const ocular = valor ? parseInt(valor) : 0;
+                          const verbal = p.glasgowVerbal
+                            ? parseInt(p.glasgowVerbal)
+                            : 0;
+                          const motor = p.glasgowMotor
+                            ? parseInt(p.glasgowMotor)
+                            : 0;
+                          const total = ocular + verbal + motor;
+                          return {
+                            ...p,
+                            glasgowOcular: valor,
+                            glasgowTotal: total > 0 ? total.toString() : "",
+                          };
+                        });
+                      }
+                    }}
+                    className={
+                      data.glasgowOcular &&
+                      (parseInt(data.glasgowOcular) < 1 ||
+                        parseInt(data.glasgowOcular) > 4)
+                        ? "border-red-400"
+                        : ""
                     }
                   />
                 </div>
+
+                {/* Verbal */}
                 <div>
-                  <Label>Verbal</Label>
+                  <Label className="text-sm font-medium">
+                    Verbal
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Rango: 1-5
+                    </span>
+                  </Label>
                   <Input
+                    type="number"
+                    min="1"
+                    max="5"
                     value={data.glasgowVerbal}
-                    onChange={(e) =>
-                      setData((p: any) => ({
-                        ...p,
-                        glasgowVerbal: e.target.value,
-                      }))
+                    onChange={(e) => {
+                      const valor = e.target.value;
+                      // Solo permitir números del 1 al 5 o vacío
+                      if (
+                        valor === "" ||
+                        (parseInt(valor) >= 1 && parseInt(valor) <= 5)
+                      ) {
+                        setData((p: any) => {
+                          const ocular = p.glasgowOcular
+                            ? parseInt(p.glasgowOcular)
+                            : 0;
+                          const verbal = valor ? parseInt(valor) : 0;
+                          const motor = p.glasgowMotor
+                            ? parseInt(p.glasgowMotor)
+                            : 0;
+                          const total = ocular + verbal + motor;
+                          return {
+                            ...p,
+                            glasgowVerbal: valor,
+                            glasgowTotal: total > 0 ? total.toString() : "",
+                          };
+                        });
+                      }
+                    }}
+                    className={
+                      data.glasgowVerbal &&
+                      (parseInt(data.glasgowVerbal) < 1 ||
+                        parseInt(data.glasgowVerbal) > 5)
+                        ? "border-red-400"
+                        : ""
                     }
                   />
                 </div>
+
+                {/* Motor */}
                 <div>
-                  <Label>Motor</Label>
+                  <Label className="text-sm font-medium">
+                    Motor
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Rango: 1-6
+                    </span>
+                  </Label>
                   <Input
+                    type="number"
+                    min="1"
+                    max="6"
                     value={data.glasgowMotor}
-                    onChange={(e) =>
-                      setData((p: any) => ({
-                        ...p,
-                        glasgowMotor: e.target.value,
-                      }))
+                    onChange={(e) => {
+                      const valor = e.target.value;
+                      // Solo permitir números del 1 al 6 o vacío
+                      if (
+                        valor === "" ||
+                        (parseInt(valor) >= 1 && parseInt(valor) <= 6)
+                      ) {
+                        setData((p: any) => {
+                          const ocular = p.glasgowOcular
+                            ? parseInt(p.glasgowOcular)
+                            : 0;
+                          const verbal = p.glasgowVerbal
+                            ? parseInt(p.glasgowVerbal)
+                            : 0;
+                          const motor = valor ? parseInt(valor) : 0;
+                          const total = ocular + verbal + motor;
+                          return {
+                            ...p,
+                            glasgowMotor: valor,
+                            glasgowTotal: total > 0 ? total.toString() : "",
+                          };
+                        });
+                      }
+                    }}
+                    className={
+                      data.glasgowMotor &&
+                      (parseInt(data.glasgowMotor) < 1 ||
+                        parseInt(data.glasgowMotor) > 6)
+                        ? "border-red-400"
+                        : ""
                     }
                   />
                 </div>
+
+                {/* Total (calculado automáticamente) */}
                 <div>
-                  <Label>Total</Label>
+                  <Label className="text-sm font-medium">
+                    Total
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: 15
+                    </span>
+                  </Label>
                   <Input
                     value={data.glasgowTotal}
-                    onChange={(e) =>
-                      setData((p: any) => ({
-                        ...p,
-                        glasgowTotal: e.target.value,
-                      }))
+                    readOnly
+                    className={
+                      parseInt(data.glasgowTotal) < 13 &&
+                      parseInt(data.glasgowTotal) > 0
+                        ? "bg-gray-100 border-red-400"
+                        : "bg-gray-100"
                     }
+                    placeholder="Automático"
                   />
                 </div>
+
+                {/* Reacción pupilar - SELECT */}
                 <div>
-                  <Label>Reacción pupilar</Label>
-                  <Input
+                  <Label className="text-sm font-medium">
+                    Reacción pupilar
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal/Anormal
+                    </span>
+                  </Label>
+                  <Select
                     value={data.reaccionPupilar}
-                    onChange={(e) =>
+                    onValueChange={(value) =>
                       setData((p: any) => ({
                         ...p,
-                        reaccionPupilar: e.target.value,
+                        reaccionPupilar: value,
                       }))
                     }
-                  />
+                  >
+                    <SelectTrigger
+                      className={
+                        data.reaccionPupilar === "Anormal"
+                          ? "border-red-400"
+                          : ""
+                      }
+                    >
+                      <SelectValue placeholder="Seleccionar" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Normal">Normal</SelectItem>
+                      <SelectItem value="Anormal">Anormal</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
+
+                {/* Llene capilar - SELECT */}
                 <div>
-                  <Label>Llene capilar</Label>
-                  <Input
+                  <Label className="text-sm font-medium">
+                    Llene capilar
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: &lt; 2 seg
+                    </span>
+                  </Label>
+                  <Select
                     value={data.lleneCapilar}
-                    onChange={(e) =>
+                    onValueChange={(value) =>
                       setData((p: any) => ({
                         ...p,
-                        lleneCapilar: e.target.value,
+                        lleneCapilar: value,
                       }))
                     }
-                  />
+                  >
+                    <SelectTrigger
+                      className={
+                        data.lleneCapilar === "> 2 seg" ||
+                        data.lleneCapilar === "Ausente"
+                          ? "border-red-400"
+                          : ""
+                      }
+                    >
+                      <SelectValue placeholder="Seleccionar" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="< 2 seg">
+                        {"<"} 2 seg (Normal)
+                      </SelectItem>
+                      <SelectItem value="> 2 seg">
+                        &gt; 2 seg (Retardado)
+                      </SelectItem>
+                      <SelectItem value="Ausente">Ausente</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
+
+                {/* SAT O₂ - INPUT DE TEXTO SIN FLECHAS */}
                 <div>
-                  <Label>SATO 2</Label>
+                  <Label className="text-sm font-medium">
+                    SAT O₂ (%)
+                    <span className="block text-xs text-gray-500 font-normal mt-0.5">
+                      Normal: ≥ 95%
+                    </span>
+                  </Label>
                   <Input
+                    placeholder="98"
                     value={data.satO2}
                     onChange={(e) =>
                       setData((p: any) => ({ ...p, satO2: e.target.value }))
                     }
+                    className={
+                      analizarSaturacionO2(data.satO2)?.nivel === "crítico" ||
+                      analizarSaturacionO2(data.satO2)?.nivel === "bajo"
+                        ? "border-red-400 focus:border-red-500"
+                        : ""
+                    }
                   />
                 </div>
               </div>
+
+              {/* HALLAZGOS CLÍNICOS DE GLASGOW */}
+              {(() => {
+                const hallazgosGlasgow = [];
+
+                // Analizar Glasgow Total
+                const glasgowTotal = parseInt(data.glasgowTotal);
+                if (glasgowTotal && glasgowTotal < 15) {
+                  let termino = "";
+                  let critico = false;
+
+                  if (glasgowTotal <= 8) {
+                    termino = "Glasgow bajo - Coma";
+                    critico = true;
+                  } else if (glasgowTotal <= 12) {
+                    termino =
+                      "Glasgow alterado - Compromiso neurológico moderado";
+                    critico = true;
+                  } else if (glasgowTotal <= 14) {
+                    termino = "Glasgow levemente alterado";
+                    critico = false;
+                  }
+
+                  if (termino) {
+                    hallazgosGlasgow.push({
+                      termino,
+                      valor: `Glasgow: ${glasgowTotal}`,
+                      critico,
+                    });
+                  }
+                }
+
+                // Analizar Reacción Pupilar
+                if (data.reaccionPupilar === "Anormal") {
+                  hallazgosGlasgow.push({
+                    termino: "Reacción pupilar anormal",
+                    valor: "",
+                    critico: true,
+                  });
+                }
+
+                // Analizar Llene Capilar
+                if (data.lleneCapilar === "> 2 seg") {
+                  hallazgosGlasgow.push({
+                    termino: "Llene capilar retardado",
+                    valor: "> 2 seg",
+                    critico: false,
+                  });
+                } else if (data.lleneCapilar === "Ausente") {
+                  hallazgosGlasgow.push({
+                    termino: "Llene capilar ausente",
+                    valor: "",
+                    critico: true,
+                  });
+                }
+
+                // Analizar Saturación O2
+                const satO2Analisis = analizarSaturacionO2(data.satO2);
+                if (satO2Analisis && satO2Analisis.nivel !== "normal") {
+                  let termino = "";
+                  if (satO2Analisis.nivel === "crítico")
+                    termino = "Hipoxemia severa";
+                  else if (satO2Analisis.nivel === "alto")
+                    termino = "Hipoxemia moderada";
+                  else if (satO2Analisis.nivel === "elevado")
+                    termino = "Hipoxemia leve";
+
+                  if (termino) {
+                    hallazgosGlasgow.push({
+                      termino,
+                      valor: `SpO₂: ${data.satO2}%`,
+                      critico: satO2Analisis.nivel === "crítico",
+                    });
+                  }
+                }
+
+                if (hallazgosGlasgow.length === 0) return null;
+
+                return (
+                  <div className="mt-4 border border-gray-300 rounded bg-white">
+                    {/* Header */}
+                    <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-300">
+                      <h4 className="font-semibold text-gray-700 text-sm uppercase tracking-wide">
+                        Hallazgos clínicos en Escala de Glasgow
+                      </h4>
+                    </div>
+
+                    {/* Lista de hallazgos */}
+                    <div className="px-4 py-3">
+                      <ul className="space-y-1.5">
+                        {hallazgosGlasgow.map((hallazgo, idx) => (
+                          <li key={idx} className="flex items-start text-sm">
+                            <span className="text-gray-500 mr-2 mt-0.5">•</span>
+                            <div className="flex-1">
+                              <span className="text-gray-800 font-medium">
+                                {hallazgo.termino}
+                              </span>
+                              {hallazgo.valor && (
+                                <span className="text-gray-600 ml-2">
+                                  ({hallazgo.valor})
+                                </span>
+                              )}
+                              {hallazgo.critico && (
+                                <span className="ml-2 text-xs font-semibold text-red-600 uppercase">
+                                  [Crítico]
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
-
           <div className="bg-white/95 backdrop-blur-sm shadow-md border border-gray-200 rounded-lg">
             <div className="px-4 py-3 bg-gradient-to-r from-green-100 to-blue-100 border-b border-gray-200 rounded-t-lg">
               <p className="text-green-800 font-semibold">7. EXAMEN FÍSICO</p>
@@ -1933,7 +2921,7 @@ export default function UrgenciasForm() {
                     <div className="pointer-events-none absolute inset-0">
                       {data.lesionesMarcadas.map((m: any) => {
                         const info = LESIONES_TOPO.find(
-                          (x) => x.code === m.code
+                          (x) => x.code === m.code,
                         );
                         return (
                           <div
@@ -1967,7 +2955,7 @@ export default function UrgenciasForm() {
                     <ul className="space-y-1 text-sm">
                       {data.lesionesMarcadas.map((m: any, i: number) => {
                         const info = LESIONES_TOPO.find(
-                          (x) => x.code === m.code
+                          (x) => x.code === m.code,
                         );
                         return (
                           <li
@@ -2072,62 +3060,50 @@ export default function UrgenciasForm() {
                 <div>
                   <p className="font-medium text-gray-700 mb-2">Presuntivos</p>
                   {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="grid grid-cols-12 gap-2 mb-2">
-                      <div className="col-span-9">
-                        <Input
-                          placeholder={`${i}. Diagnóstico`}
-                          value={(data as any)[`dxPresuntivo${i}`]}
-                          onChange={(e) =>
-                            setData((p: any) => ({
-                              ...p,
-                              [`dxPresuntivo${i}`]: e.target.value,
-                            }))
-                          }
-                        />
-                      </div>
-                      <div className="col-span-3">
-                        <Input
-                          placeholder="CIE-10"
-                          value={(data as any)[`ciePresuntivo${i}`]}
-                          onChange={(e) =>
-                            setData((p: any) => ({
-                              ...p,
-                              [`ciePresuntivo${i}`]: e.target.value,
-                            }))
-                          }
-                        />
-                      </div>
+                    <div key={i} className="mb-2">
+                      <ICD10DiagnosisField
+                        diagnosisValue={(data as any)[`dxPresuntivo${i}`]}
+                        codeValue={(data as any)[`ciePresuntivo${i}`]}
+                        onDiagnosisChange={(val) =>
+                          setData((p: any) => ({
+                            ...p,
+                            [`dxPresuntivo${i}`]: val,
+                          }))
+                        }
+                        onCodeChange={(val) =>
+                          setData((p: any) => ({
+                            ...p,
+                            [`ciePresuntivo${i}`]: val,
+                          }))
+                        }
+                        diagnosisPlaceholder={`${i}. Diagnóstico`}
+                        codePlaceholder="CIE-10"
+                      />
                     </div>
                   ))}
                 </div>
                 <div>
                   <p className="font-medium text-gray-700 mb-2">Definitivos</p>
                   {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="grid grid-cols-12 gap-2 mb-2">
-                      <div className="col-span-9">
-                        <Input
-                          placeholder={`${i}. Diagnóstico`}
-                          value={(data as any)[`dxDefinitivo${i}`]}
-                          onChange={(e) =>
-                            setData((p: any) => ({
-                              ...p,
-                              [`dxDefinitivo${i}`]: e.target.value,
-                            }))
-                          }
-                        />
-                      </div>
-                      <div className="col-span-3">
-                        <Input
-                          placeholder="CIE-10"
-                          value={(data as any)[`cieDefinitivo${i}`]}
-                          onChange={(e) =>
-                            setData((p: any) => ({
-                              ...p,
-                              [`cieDefinitivo${i}`]: e.target.value,
-                            }))
-                          }
-                        />
-                      </div>
+                    <div key={i} className="mb-2">
+                      <ICD10DiagnosisField
+                        diagnosisValue={(data as any)[`dxDefinitivo${i}`]}
+                        codeValue={(data as any)[`cieDefinitivo${i}`]}
+                        onDiagnosisChange={(val) =>
+                          setData((p: any) => ({
+                            ...p,
+                            [`dxDefinitivo${i}`]: val,
+                          }))
+                        }
+                        onCodeChange={(val) =>
+                          setData((p: any) => ({
+                            ...p,
+                            [`cieDefinitivo${i}`]: val,
+                          }))
+                        }
+                        diagnosisPlaceholder={`${i}. Diagnóstico`}
+                        codePlaceholder="CIE-10"
+                      />
                     </div>
                   ))}
                 </div>

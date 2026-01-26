@@ -56,8 +56,11 @@ import {
   ListTodo,
   ChartColumnBig,
   ChartPie,
+  Trash2, // 👈 AGREGAR
+  AlertTriangle, // 👈 AGREGAR
 } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { useAuth } from "@/src/presentation/hooks/useAuth";
 import { useMspForms } from "@/src/presentation/hooks/useMspForms";
 import { usePatients } from "@/src/presentation/hooks/usePatients";
@@ -99,6 +102,8 @@ const MedicinaGeneralDashboard = () => {
   const [isLoadingAlerts, setIsLoadingAlerts] = useState(false);
   const [isEditingForm, setIsEditingForm] = useState(false);
   const [editingFormId, setEditingFormId] = useState<string | null>(null);
+  const [deleteFormConfirmOpen, setDeleteFormConfirmOpen] = useState(false); // 👈 AGREGAR
+  const [formToDelete, setFormToDelete] = useState<any>(null); // 👈 AGREGAR
 
   const COLORS = ["#007bff", "#00c2c7", "#ffc107", "#ff6b6b", "#6f42c1"];
 
@@ -242,7 +247,11 @@ const MedicinaGeneralDashboard = () => {
     });
   };
 
-  const { history: formHistory, loadFormHistory } = useFormHistory();
+  const {
+    history: formHistory,
+    loadFormHistory,
+    deleteForm,
+  } = useFormHistory(); // 👈 AGREGAR deleteForm
 
   const handleGetPatientForms = async (patientId: string) => {
     await loadFormHistory(user?.id ?? "", patientId);
@@ -298,18 +307,42 @@ const MedicinaGeneralDashboard = () => {
     sessionStorage.setItem("idForm", formulario.id);
     sessionStorage.setItem("cedula", cedula);
     sessionStorage.setItem("action", "edit");
+    sessionStorage.setItem(
+      "patientId",
+      formulario.patientId || selectedPatient?.id || "",
+    );
 
     router.push(
-      `/doctor/medicina-general/forms/${formulario.formCode}?${formulario.id}`
+      `/doctor/medicina-general/forms/${formulario.formCode}?${formulario.id}`,
     );
+  };
+
+  // 👇 AGREGAR ESTA FUNCIÓN NUEVA
+  const handleDeleteForm = async () => {
+    if (!formToDelete) return;
+
+    const { ok, message } = await deleteForm(formToDelete.id);
+
+    if (ok) {
+      toast.success(message);
+      setDeleteFormConfirmOpen(false);
+      setFormToDelete(null);
+      // Recargar el historial del paciente actual
+      if (selectedPatient) {
+        await handleGetPatientForms(selectedPatient.id);
+      }
+    } else {
+      toast.error(message);
+    }
   };
 
   const completarFormularioMSP = (
     codigoFormulario: string,
     nombreFormulario: string,
     cedulaPaciente: string,
-    tipoFormulario: string
+    tipoFormulario: string,
   ) => {
+    // Validar cédula
     try {
       cedulaSchema.parse(cedulaPaciente);
     } catch (error: any) {
@@ -322,11 +355,39 @@ const MedicinaGeneralDashboard = () => {
       }
       return;
     }
+
+    // Buscar paciente en el estado local
     const paciente = patients.find((p) => p.cedula === cedulaPaciente);
 
+    if (!paciente) {
+      toast.error("Paciente no encontrado en el sistema");
+      return;
+    }
+
+    // Guardar datos en sessionStorage
+    sessionStorage.setItem(
+      "patientData",
+      JSON.stringify({
+        id: paciente.id,
+        cedula: paciente.cedula,
+        nombres: paciente.nombres,
+        apellidos: paciente.apellidos,
+        edad: paciente.edad,
+        genero: paciente.genero,
+        fechaNacimiento: paciente.fechaNacimiento,
+        direccion: paciente.direccion || "",
+        telefono: paciente.telefono || "",
+        email: paciente.email || "",
+        tipoPaciente: paciente.tipoPaciente,
+      }),
+    );
+
     sessionStorage.setItem("action", "create");
+    sessionStorage.setItem("cedula", cedulaPaciente);
+
+    // Navegar al formulario
     router.push(
-      `/doctor/medicina-general/forms/${codigoFormulario}?cedula=${cedulaPaciente}`
+      `/doctor/medicina-general/forms/${codigoFormulario}?cedula=${cedulaPaciente}`,
     );
   };
 
@@ -360,7 +421,31 @@ const MedicinaGeneralDashboard = () => {
             </span>
           </DialogTitle>
           <DialogDescription className="text-medical-gray-600">
-            {consultation.motivo} | Diagnóstico: {consultation.diagnostico}
+            {(() => {
+              const formulariosOcupacionales = [
+                "MSP-077",
+                "MSP-078",
+                "MSP-079",
+                "MSP-080",
+                "MSP-081",
+                "RX-001",
+                "LAB-CLINICO",
+                "MSP-RECETA",
+              ];
+
+              const esOcupacional = formulariosOcupacionales.some(
+                (codigo) =>
+                  consultation.formularioData?.codigo?.includes(codigo) ||
+                  consultation.tipo?.includes(codigo) ||
+                  consultation.formCode?.includes(codigo),
+              );
+
+              if (esOcupacional) {
+                return "Detalles del formulario";
+              } else {
+                return `${consultation.motivo} | Diagnóstico: ${consultation.diagnostico}`;
+              }
+            })()}
           </DialogDescription>
         </DialogHeader>
 
@@ -498,7 +583,7 @@ const MedicinaGeneralDashboard = () => {
                       "MSP-081",
                       "RX-001",
                       "MSP-RECETA",
-                    ].includes(formulario.formCode)
+                    ].includes(formulario.formCode),
                   )
                   .map((formulario, index) => {
                     const fecha = new Date(formulario.completionDate);
@@ -509,17 +594,16 @@ const MedicinaGeneralDashboard = () => {
                     });
 
                     // Fecha y hora de última modificación (actualizada)
-                        const fechaModificacion = formulario.lastModified 
-                          ? new Date(formulario.lastModified)
-                          : new Date(); // Si no existe, usar fecha actual
-                        const fechaUltimaModificacion = fechaModificacion.toLocaleDateString("es-ES");
-                        const horaUltimaModificacion = fechaModificacion.toLocaleTimeString(
-                          "es-ES",
-                          {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          }
-                        );
+                    const fechaModificacion = formulario.lastModified
+                      ? new Date(formulario.lastModified)
+                      : new Date(); // Si no existe, usar fecha actual
+                    const fechaUltimaModificacion =
+                      fechaModificacion.toLocaleDateString("es-ES");
+                    const horaUltimaModificacion =
+                      fechaModificacion.toLocaleTimeString("es-ES", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      });
 
                     return (
                       <Card
@@ -546,8 +630,8 @@ const MedicinaGeneralDashboard = () => {
                                     formulario.formType === "general"
                                       ? "bg-medical-green text-white"
                                       : formulario.formType === "ocupacional"
-                                      ? "bg-medical-blue text-white"
-                                      : "bg-medical-red text-white"
+                                        ? "bg-medical-blue text-white"
+                                        : "bg-medical-red text-white"
                                   }
                                 >
                                   {formulario.formType.charAt(0).toUpperCase() +
@@ -566,17 +650,43 @@ const MedicinaGeneralDashboard = () => {
                                   <span className="font-medium text-medical-green-dark">
                                     Última modificación:
                                   </span>{" "}
-                                  {fechaUltimaModificacion} - {horaUltimaModificacion}
+                                  {fechaUltimaModificacion} -{" "}
+                                  {horaUltimaModificacion}
                                 </div>
+
                                 <div className="col-span-2 p-2 bg-medical-celeste-light/20 rounded">
                                   <span className="font-medium text-medical-blue">
                                     Médico:
                                   </span>{" "}
                                   {formulario.doctorName}
                                 </div>
+
+                                {/* Motivo de Consulta y Diagnóstico - Solo para formularios NO ocupacionales */}
+                                {(() => {
+                                  const formulariosOcupacionales = [
+                                    "MSP-077",
+                                    "MSP-078",
+                                    "MSP-079",
+                                    "MSP-080",
+                                    "MSP-081",
+                                    "RX-001",
+                                    "LAB-CLINICO",
+                                    "MSP-RECETA",
+                                  ];
+                                  const esOcupacional =
+                                    formulariosOcupacionales.includes(
+                                      formulario.formCode,
+                                    );
+
+                                  if (!esOcupacional) {
+                                    return <></>;
+                                  }
+                                  return null;
+                                })()}
                               </div>
 
                               <div className="flex space-x-2">
+                                {/* Botón Editar */}
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -585,7 +695,7 @@ const MedicinaGeneralDashboard = () => {
                                   }
                                   disabled={isEditingForm}
                                   className={`border-medical-orange text-medical-orange hover:bg-medical-orange hover:text-white transition-all duration-300
-    ${isEditingForm && editingFormId === formulario.id ? "opacity-90" : ""}`}
+      ${isEditingForm && editingFormId === formulario.id ? "opacity-90" : ""}`}
                                 >
                                   {isEditingForm &&
                                   editingFormId === formulario.id ? (
@@ -599,6 +709,21 @@ const MedicinaGeneralDashboard = () => {
                                       Editar
                                     </>
                                   )}
+                                </Button>
+
+                                {/* 👇 NUEVO: Botón Eliminar */}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setFormToDelete(formulario);
+                                    setDeleteFormConfirmOpen(true);
+                                  }}
+                                  disabled={isEditingForm}
+                                  className="border-medical-red text-medical-red hover:bg-medical-red hover:text-white transition-all duration-300"
+                                >
+                                  <Trash2 className="w-4 h-4 mr-1" />
+                                  Eliminar
                                 </Button>
                               </div>
                             </div>
@@ -656,11 +781,15 @@ const MedicinaGeneralDashboard = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-4">
             <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-medical-blue to-medical-blue-dark rounded-full flex items-center justify-center shadow-medical transform hover:scale-105 transition-transform duration-300">
-                <div className="relative">
-                  <Stethoscope className="w-7 h-7 text-white" />
-                  <Heart className="w-3 h-3 text-medical-green absolute -top-1 -right-1 animate-pulse" />
-                </div>
+              <div className="flex items-center justify-center">
+                <Image
+                  src="/epema.png"
+                  alt="Logo EPEMA"
+                  width={48}
+                  height={48}
+                  className="object-contain"
+                  priority
+                />
               </div>
               <div>
                 <h1 className="text-2xl font-bold bg-gradient-to-r from-medical-blue to-medical-blue-dark bg-clip-text text-transparent">
@@ -675,7 +804,7 @@ const MedicinaGeneralDashboard = () => {
               <Button
                 variant="outline"
                 size="sm"
-                className="border-medical-gray-300 text-medical-gray-700 hover:bg-medical-gray-100 hover:border-medical-blue transition-all duration-300 bg-transparent"
+                className="border-medical-gray-300 text-medical-gray-700"
                 onClick={async () => {
                   await logout();
                 }}
@@ -714,7 +843,7 @@ const MedicinaGeneralDashboard = () => {
               className="flex items-center space-x-2 data-[state=active]:bg-medical-blue data-[state=active]:text-white transition-all duration-300"
             >
               <BarChart3 className="w-4 h-4" />
-              <span>Reportes</span>
+              <span>Dashboard</span>
             </TabsTrigger>
             <TabsTrigger
               value="profile"
@@ -833,33 +962,7 @@ const MedicinaGeneralDashboard = () => {
                                 onOpenChange={(open: any) =>
                                   !open && setPatientForms([])
                                 }
-                              >{/* 
-                                <DialogTrigger asChild>
-                                  <Button
-                                    onClick={() =>
-                                      handleSelectedPatientAlerts(patient)
-                                    }
-                                    className="bg-medical-red hover:bg-medical-red-dark text-white shadow-medical transform hover:scale-105 transition-all duration-300"
-                                  >
-                                    <Bell className="w-4 h-4 mr-2" />
-                                    Alertas
-                                  </Button>
-                                </DialogTrigger>
-                                {selectedPatient && (
-                                  <ModalAlerts
-                                    isLoading={isLoadingAlerts}
-                                    handleCloseModalAlert={
-                                      handleCloseModalAlert
-                                    }
-                                    selectedPatient={selectedPatient}
-                                  />
-                                )}
-                              </Dialog>
-                              <Dialog
-                                onOpenChange={(open: any) =>
-                                  !open && setPatientForms([])
-                                }
-                              >*/}
+                              >
                                 <DialogTrigger asChild>
                                   <Button
                                     onClick={() =>
@@ -990,7 +1093,7 @@ const MedicinaGeneralDashboard = () => {
                                                 e.target as HTMLInputElement;
                                               input.value = input.value.replace(
                                                 /\D/g,
-                                                ""
+                                                "",
                                               );
                                             }}
                                             onChange={(e) =>
@@ -1011,7 +1114,7 @@ const MedicinaGeneralDashboard = () => {
                                                   patients &&
                                                   patients.find(
                                                     (p) =>
-                                                      p.cedula === cedulaInput
+                                                      p.cedula === cedulaInput,
                                                   );
                                                 if (
                                                   paciente &&
@@ -1022,13 +1125,13 @@ const MedicinaGeneralDashboard = () => {
                                                     form.codigo,
                                                     form.nombre,
                                                     cedulaInput,
-                                                    "general"
+                                                    "general",
                                                   );
                                                   setCedulaInput("");
                                                   setIsOpen(null);
                                                 } else {
                                                   toast.error(
-                                                    "Este formulario solo puede ser llenado para pacientes generales"
+                                                    "Este formulario solo puede ser llenado para pacientes generales",
                                                   );
                                                 }
                                               }
@@ -1064,7 +1167,7 @@ const MedicinaGeneralDashboard = () => {
                         mspForms
                           .filter(
                             (form) =>
-                              form.tipo === "ocupacional" && form.activo === 1
+                              form.tipo === "ocupacional" && form.activo === 1,
                           )
                           .map((form, index) => (
                             <Card
@@ -1125,7 +1228,7 @@ const MedicinaGeneralDashboard = () => {
                                                 e.target as HTMLInputElement;
                                               input.value = input.value.replace(
                                                 /\D/g,
-                                                ""
+                                                "",
                                               );
                                             }}
                                             onChange={(e) =>
@@ -1146,7 +1249,7 @@ const MedicinaGeneralDashboard = () => {
                                                   patients &&
                                                   patients.find(
                                                     (p) =>
-                                                      p.cedula === cedulaInput
+                                                      p.cedula === cedulaInput,
                                                   );
                                                 if (
                                                   paciente &&
@@ -1157,13 +1260,13 @@ const MedicinaGeneralDashboard = () => {
                                                     form.codigo,
                                                     form.nombre,
                                                     cedulaInput,
-                                                    "ocupacional"
+                                                    "ocupacional",
                                                   );
                                                   setCedulaInput("");
                                                   setIsOpen(null);
                                                 } else {
                                                   toast.error(
-                                                    "Este formulario solo puede ser llenado para pacientes ocupacionales"
+                                                    "Este formulario solo puede ser llenado para pacientes ocupacionales",
                                                   );
                                                 }
                                               }
@@ -1201,7 +1304,7 @@ const MedicinaGeneralDashboard = () => {
                             (form) =>
                               form.tipo === "radiografia" &&
                               form.especialidad === "Medicina General" &&
-                              form.activo === 1
+                              form.activo === 1,
                           )
                           .map((form, index) => (
                             <Card
@@ -1274,20 +1377,20 @@ const MedicinaGeneralDashboard = () => {
                                                   patients &&
                                                   patients.find(
                                                     (p) =>
-                                                      p.cedula === cedulaInput
+                                                      p.cedula === cedulaInput,
                                                   );
                                                 if (paciente) {
                                                   completarFormularioMSP(
                                                     form.codigo,
                                                     form.nombre,
                                                     cedulaInput,
-                                                    "ocupacional"
+                                                    "ocupacional",
                                                   );
                                                   setCedulaInput("");
                                                   setIsOpen(null);
                                                 } else {
                                                   toast.error(
-                                                    "Este formulario solo puede ser llenado para pacientes ocupacionales"
+                                                    "Este formulario solo puede ser llenado para pacientes ocupacionales",
                                                   );
                                                 }
                                               }
@@ -1332,7 +1435,7 @@ const MedicinaGeneralDashboard = () => {
                                 mspForms.find(
                                   (form) =>
                                     form.especialidad === "Medicina General" &&
-                                    form.tipo === "receta"
+                                    form.tipo === "receta",
                                 )?.codigo}
                             </Badge>
                           </div>
@@ -1341,7 +1444,7 @@ const MedicinaGeneralDashboard = () => {
                               mspForms.find(
                                 (form) =>
                                   form.especialidad === "Medicina General" &&
-                                  form.tipo === "receta"
+                                  form.tipo === "receta",
                               )?.nombre}
                           </h3>
                           <div className="flex space-x-2">
@@ -1364,7 +1467,7 @@ const MedicinaGeneralDashboard = () => {
                                         (form) =>
                                           form.especialidad ===
                                             "Medicina General" &&
-                                          form.tipo === "receta"
+                                          form.tipo === "receta",
                                       )?.nombre}
                                   </DialogTitle>
                                   <DialogDescription className="text-medical-gray-600">
@@ -1397,7 +1500,7 @@ const MedicinaGeneralDashboard = () => {
                                           const paciente =
                                             patients &&
                                             patients.find(
-                                              (p) => p.cedula === cedulaInput
+                                              (p) => p.cedula === cedulaInput,
                                             );
                                           if (paciente) {
                                             completarFormularioMSP(
@@ -1406,7 +1509,7 @@ const MedicinaGeneralDashboard = () => {
                                                   (form) =>
                                                     form.especialidad ===
                                                       "Medicina General" &&
-                                                    form.tipo === "receta"
+                                                    form.tipo === "receta",
                                                 )?.codigo) ||
                                                 "",
                                               (mspForms &&
@@ -1414,17 +1517,17 @@ const MedicinaGeneralDashboard = () => {
                                                   (form) =>
                                                     form.especialidad ===
                                                       "Medicina General" &&
-                                                    form.tipo === "receta"
+                                                    form.tipo === "receta",
                                                 )?.nombre) ||
                                                 "",
                                               cedulaInput,
-                                              "receta"
+                                              "receta",
                                             );
                                             setCedulaInput("");
                                             setIsOpen(false);
                                           } else {
                                             toast.error(
-                                              "Paciente no encontrado"
+                                              "Paciente no encontrado",
                                             );
                                           }
                                         }
@@ -1531,7 +1634,6 @@ const MedicinaGeneralDashboard = () => {
               </div>
 
               <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6 mt-8">
-
                 <Card className="border-medical-gray-200 shadow-medical bg-white/90 backdrop-blur-md rounded-2xl hover:shadow-medical-lg transition-all duration-300 transform hover:scale-[1.02]">
                   <CardHeader className="pb-4 border-b border-medical-gray-100 bg-gradient-to-r from-medical-green-light/10 to-medical-blue-light/10 rounded-t-2xl">
                     <CardTitle className="text-lg text-medical-green-dark flex items-center gap-2">
@@ -1558,7 +1660,7 @@ const MedicinaGeneralDashboard = () => {
                               {form.casos} {form.casos === 1 ? "caso" : "casos"}
                             </div>
                           </div>
-                        )
+                        ),
                       )
                     ) : (
                       <p className="text-medical-gray-500 text-sm italic text-center">
@@ -1693,7 +1795,7 @@ const MedicinaGeneralDashboard = () => {
                               return (
                                 <Cell key={index} fill={`url(#${fillId})`} />
                               );
-                            }
+                            },
                           )}
                         </Bar>
                       </BarChart>
@@ -1735,7 +1837,7 @@ const MedicinaGeneralDashboard = () => {
                                     stopOpacity={0.25}
                                   />
                                 </linearGradient>
-                              )
+                              ),
                             )}
                           </defs>
 
@@ -1762,7 +1864,7 @@ const MedicinaGeneralDashboard = () => {
                                   stroke="#fff"
                                   strokeWidth={1.5}
                                 />
-                              )
+                              ),
                             )}
 
                             {/* 🔹 Texto en el centro con total */}
@@ -1778,7 +1880,7 @@ const MedicinaGeneralDashboard = () => {
                                 const total =
                                   statisticsByType?.pacientesPorEdad?.reduce(
                                     (acc, cur) => acc + cur.casos,
-                                    0
+                                    0,
                                   );
                                 const { cx, cy } = viewBox;
                                 return (
@@ -1816,7 +1918,7 @@ const MedicinaGeneralDashboard = () => {
                               const total =
                                 statisticsByType?.pacientesPorEdad?.reduce(
                                   (acc, cur) => acc + cur.casos,
-                                  0
+                                  0,
                                 );
                               const porcentaje = total
                                 ? ((value / total) * 100).toFixed(1)
@@ -1940,6 +2042,80 @@ const MedicinaGeneralDashboard = () => {
         isLoadingPatients={isLoadingPatients}
         handleCloseModal={handleCloseModal}
       />
+
+      {/* 👇 AGREGAR ESTE MODAL NUEVO */}
+      <Dialog
+        open={deleteFormConfirmOpen}
+        onOpenChange={setDeleteFormConfirmOpen}
+      >
+        <DialogContent className="bg-white border-0 shadow-medical-lg">
+          <DialogHeader>
+            <DialogTitle className="text-medical-red flex items-center space-x-2">
+              <AlertTriangle className="w-5 h-5" />
+              <span>Confirmar Eliminación de Formulario</span>
+            </DialogTitle>
+            <DialogDescription className="text-medical-gray-600">
+              ¿Está seguro que desea eliminar el formulario{" "}
+              <span className="font-semibold text-medical-gray-800">
+                {formToDelete?.formName}
+              </span>
+              ?
+              <br />
+              <div className="mt-3 p-3 bg-medical-blue-light/20 rounded-lg space-y-1">
+                <p className="text-sm">
+                  <span className="font-medium text-medical-blue">Código:</span>{" "}
+                  {formToDelete?.formCode}
+                </p>
+                <p className="text-sm">
+                  <span className="font-medium text-medical-blue">Fecha:</span>{" "}
+                  {formToDelete?.completionDate &&
+                    new Date(formToDelete.completionDate).toLocaleDateString(
+                      "es-ES",
+                    )}
+                </p>
+                <p className="text-sm">
+                  <span className="font-medium text-medical-blue">Médico:</span>{" "}
+                  {formToDelete?.doctorName}
+                </p>
+              </div>
+              <span className="text-medical-red font-medium mt-3 block">
+                ⚠️ Esta acción no se puede deshacer. El formulario será
+                eliminado permanentemente.
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex space-x-2 pt-4">
+            <Button
+              onClick={handleDeleteForm}
+              disabled={isLoadingHistory}
+              className="flex-1 bg-medical-red hover:bg-medical-red-dark text-white shadow-medical"
+            >
+              {isLoadingHistory ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Eliminando...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Sí, Eliminar Formulario
+                </>
+              )}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setDeleteFormConfirmOpen(false);
+                setFormToDelete(null);
+              }}
+              disabled={isLoadingHistory}
+              className="flex-1 border-medical-gray-300 text-medical-gray-700 hover:bg-medical-gray-100"
+            >
+              Cancelar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {isEditingForm && (
         <FullscreenLoadingOverlay message="Abriendo formulario…" />
